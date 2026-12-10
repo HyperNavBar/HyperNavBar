@@ -53,6 +53,7 @@ data class OptionSpec(
     val sliderDecimals: Int = 0,
     val sliderUnitRes: Int = 0,
     val sliderValueLabelRes: Int = 0,
+    val legacySliderKey: String? = null,
     val hookId: String? = null,
     val demoStatus: HookStatus? = null,
 ) {

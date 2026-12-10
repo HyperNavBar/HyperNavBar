@@ -20,6 +20,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewParent
 import cn.ianzb.hypernavbar.hook.base.BaseHook
+import cn.ianzb.hypernavbar.hook.prefs.GesturePillSlider
 import cn.ianzb.hypernavbar.hook.prefs.HookKeys
 import cn.ianzb.hypernavbar.hook.prefs.HookPrefs
 import cn.ianzb.hypernavbar.hook.rule.HookVersionGate
@@ -83,6 +84,7 @@ class GestureHandleHook : BaseHook() {
     private val motion = GestureHandleMotion()
     private val viewport = GestureHandleViewport()
     private val trace = GestureHandleTrace()
+    private val pillEffects = GesturePillEffects()
     private val upperWindow = GestureHandleUpperWindow(trace)
     private val policy = GestureHandlePolicy()
     private var getPillRectMethod: Method? = null
@@ -166,6 +168,7 @@ class GestureHandleHook : BaseHook() {
                     val view = param.thisObject as? View ?: return@hookAfter
                     handles.remove(view)
                     pillCache.remove(view)
+                    pillEffects.clear(view)
                     upperWindow.close(view)
                     if (activeTouchHandle === view) {
                         main?.removeCallbacks(detachedGestureTimeout)
@@ -284,6 +287,7 @@ class GestureHandleHook : BaseHook() {
     private fun draw(chain: XposedInterface.Chain): Any? {
         val view = chain.thisObject as? View ?: return chain.proceed()
         if (!enabled() || view.display?.displayId != 0) {
+            pillEffects.clear(view)
             upperWindow.close(view)
             return chain.proceed()
         }
@@ -298,22 +302,32 @@ class GestureHandleHook : BaseHook() {
                 val existing = handles[view]
                 if (existing != null) existing else HandleVisual(hidden).also { handles[view] = it }
             }
-            val alpha = visual.fade.alpha(hidden, now, config.motion && policy.swipeRevealActive(now))
+            val fade = visual.fade.alpha(hidden, now, config.motion && policy.swipeRevealActive(now))
+            val alpha = fade * config.pillOpacity
+            val effects = config.pillEffects.takeIf { it.active && view.javaClass.name == HANDLE }
             val motionFrame = if (config.motion && applies) motion.frame(now) else null
             if (visual.fade.running(now) || motionFrame?.running == true) {
                 view.postInvalidateOnAnimation()
             }
             if (activeTouchHandle == null && motionFrame?.running != true) upperWindow.finishAfterAnimation(view)
-            if (alpha <= 0f) {
+            if (fade <= 0f || alpha <= 0f && effects == null) {
+                pillEffects.clear(view)
                 upperWindow.clear(view)
                 return null
             }
             val canvas = chain.args.getOrNull(0) as? Canvas ?: return chain.proceed()
+            val stockPill = if ((config.pillGeometryChanged || effects != null) && view.javaClass.name == HANDLE) {
+                measuredPill(view, refresh = true)
+            } else null
+            val appearance = if (stockPill != null && config.pillGeometryChanged) {
+                styledPillRect(view, stockPill, config)?.let { PillTransform(stockPill, it) }
+            } else null
+            val visualPill = appearance?.bounds ?: stockPill
             var dx = 0f
             var dy = 0f
             if (motionFrame != null && (motionFrame.x != 0f || motionFrame.y != 0f)) {
                 // 最近任务切换期间父容器可能移动或收窄，松手后也按当前边界裁定偏移。
-                val geometry = motionGeometry(view, config.motionRangeDp, canvas)
+                val geometry = motionGeometry(view, config, canvas, visualPill)
                 if (geometry != null) {
                     dx = geometry.local.clampX(motionFrame.x)
                     val upperY = geometry.extended.clampY(motionFrame.y)
@@ -321,27 +335,46 @@ class GestureHandleHook : BaseHook() {
                         "motionY=${motionFrame.y} upperY=$upperY localUp=${geometry.local.up}" +
                             " extendedUp=${geometry.extended.up} pill=${geometry.pill} alpha=$alpha"
                     }
-                    if (upperY < -geometry.local.up && drawInUpperWindow(view, geometry.pill, dx, upperY, alpha)) {
+                    if (upperY < -geometry.local.up &&
+                        drawInUpperWindow(view, geometry.pill, dx, upperY, alpha, appearance, fade, effects)
+                    ) {
+                        pillEffects.clear(view)
                         return null
                     }
                     dy = geometry.local.clampY(motionFrame.y)
                 }
             }
             upperWindow.clear(view)
-            val save = if (alpha >= 1f) {
-                canvas.save()
+            val stockRadius = stockPill?.height()?.div(2f) ?: 0f
+            val radiusX = stockRadius * (appearance?.scaleX ?: 1f)
+            val radiusY = stockRadius * (appearance?.scaleY ?: 1f)
+            if (effects != null && visualPill != null) {
+                pillEffects.draw(view, canvas, visualPill, dx, dy, minOf(radiusX, radiusY), fade, effects.blurDp)
             } else {
-                canvas.saveLayerAlpha(
-                    0f, 0f, view.width.toFloat(), view.height.toFloat(), (alpha * 255f).roundToInt(),
-                )
+                pillEffects.clear(view)
             }
-            try {
-                if (dx != 0f || dy != 0f) canvas.translate(dx, dy)
-                chain.proceed()
-            } finally {
-                canvas.restoreToCount(save)
+            val result = if (alpha <= 0f) null else {
+                val save = if (alpha >= 1f) {
+                    canvas.save()
+                } else {
+                    canvas.saveLayerAlpha(
+                        0f, 0f, view.width.toFloat(), view.height.toFloat(), (alpha * 255f).roundToInt(),
+                    )
+                }
+                try {
+                    if (dx != 0f || dy != 0f) canvas.translate(dx, dy)
+                    appearance?.applyTo(canvas)
+                    chain.proceed()
+                } finally {
+                    canvas.restoreToCount(save)
+                }
             }
+            if (effects != null && visualPill != null) {
+                pillEffects.drawStroke(view, canvas, visualPill, dx, dy, radiusX, radiusY, fade, effects)
+            }
+            result
         } catch (t: Throwable) {
+            pillEffects.clear(view)
             upperWindow.clear(view)
             HookHelper.log("$tag: draw hook failed", t)
             chain.proceed()
@@ -377,7 +410,8 @@ class GestureHandleHook : BaseHook() {
             )
             motion.configure(
                 holdMs = config.motionHoldMs.toLong(),
-                followFactor = config.motionScale / 100f,
+                followFactor = config.motionScaleX / 100f,
+                verticalFollowFactor = config.motionScaleY / 100f,
                 returnScale = config.motionReturn / 100f,
             )
             rulesPresent = config.hasPolicy
@@ -413,22 +447,28 @@ class GestureHandleHook : BaseHook() {
         val follow = HookPrefs.getString(HookKeys.GESTURE_FOLLOW_RULES, GestureVisibility.FOLLOW_RULES)
             ?: GestureVisibility.FOLLOW_RULES
         val autoHideOnActivity = HookPrefs.getBoolean(HookKeys.GESTURE_AUTO_HIDE_ON_ACTIVITY, true)
-        val motionHoldMs = HookPrefs.getFloat(
-            HookKeys.GESTURE_MOTION_HOLD, GestureHandleMotion.DEFAULT_HOLD_MS.toFloat()
-        )
-        val motionScale = HookPrefs.getFloat(
-            HookKeys.GESTURE_MOTION_SCALE, GestureHandleMotion.DEFAULT_FOLLOW_SCALE * 100f
-        )
-        val motionRangeDp = HookPrefs.getFloat(HookKeys.GESTURE_MOTION_RANGE, GestureHandleMotion.DEFAULT_RANGE_DP)
-        val motionReturn = HookPrefs.getFloat(
-            HookKeys.GESTURE_MOTION_RETURN, GestureHandleMotion.DEFAULT_RETURN_SCALE * 100f
-        )
         val raw = HookPrefs.getString(HookKeys.GESTURE_VISIBILITY_RULES, "")
         if (raw != cachedRulesRaw) {
             cachedRulesRaw = raw
             cachedRules = GestureVisibility.parseRules(raw)
         }
         return Config(
+            pillHeightScale = GesturePillSlider.HEIGHT.read() / 100f,
+            pillWidthScale = GesturePillSlider.WIDTH.read() / 100f,
+            pillEffects = GesturePillEffects.Style(
+                blurDp = if (HookPrefs.getBoolean(HookKeys.GESTURE_PILL_BLUR, false)) {
+                    GesturePillSlider.BLUR_RADIUS.read()
+                } else 0f,
+                strokeDp = if (HookPrefs.getBoolean(HookKeys.GESTURE_PILL_STROKE, false)) {
+                    GesturePillSlider.STROKE_WIDTH.read()
+                } else 0f,
+                strokeColor = HookPrefs.getString(HookKeys.GESTURE_PILL_STROKE_COLOR, null)
+                    ?.trim()?.removePrefix("#")?.takeIf { it.length == 6 }?.toUIntOrNull(16)
+                    ?.toInt()?.let { it or 0xff000000.toInt() } ?: -1,
+                strokeOpacity = GesturePillSlider.STROKE_OPACITY.read() / 100f,
+            ),
+            pillOpacity = GesturePillSlider.OPACITY.read() / 100f,
+            pillBottomDp = GesturePillSlider.BOTTOM.read(),
             enabled = enabled,
             motion = enabled && motionEnabled,
             touchReveal = enabled && touchReveal,
@@ -436,10 +476,12 @@ class GestureHandleHook : BaseHook() {
             follow = follow,
             autoHideOnActivity = autoHideOnActivity,
             rules = cachedRules,
-            motionHoldMs = motionHoldMs,
-            motionScale = motionScale,
-            motionRangeDp = motionRangeDp,
-            motionReturn = motionReturn,
+            motionHoldMs = GesturePillSlider.RETURN_HOLD.read(),
+            motionScaleX = GesturePillSlider.FOLLOW_SCALE_X.read(),
+            motionScaleY = GesturePillSlider.FOLLOW_SCALE_Y.read(),
+            motionRangeX = GesturePillSlider.FOLLOW_RANGE_X.read(),
+            motionRangeY = GesturePillSlider.FOLLOW_RANGE_Y.read(),
+            motionReturn = GesturePillSlider.RETURN_SPEED.read(),
             hasPolicy = enabled &&
                 (follow != GestureVisibility.FOLLOW_RULES || cachedRules.isNotEmpty() || motionEnabled || touchReveal),
         )
@@ -639,12 +681,12 @@ class GestureHandleHook : BaseHook() {
         if (action == MotionEvent.ACTION_MOVE && config.motion) {
             revealForSwipe(handle, rawX, rawY, now)
             if (activeSwipeRevealed) policy.swipeEvent(now)
-            updateMotion(handle, rawX, rawY, config.motionRangeDp)
+            updateMotion(handle, rawX, rawY, config)
             invalidateHandles()
         } else if (terminal) {
             if (config.motion && action != MotionEvent.ACTION_POINTER_DOWN) {
                 revealForSwipe(handle, rawX, rawY, now)
-                updateMotion(handle, rawX, rawY, config.motionRangeDp)
+                updateMotion(handle, rawX, rawY, config)
             }
             finishActiveGesture(now)
         }
@@ -671,12 +713,12 @@ class GestureHandleHook : BaseHook() {
         scheduleHide()
     }
 
-    private fun updateMotion(handle: View, rawX: Float, rawY: Float, maxOffsetDp: Float) {
+    private fun updateMotion(handle: View, rawX: Float, rawY: Float, config: Config) {
         val density = handle.resources.displayMetrics.density
-        if (handle.javaClass.name == HANDLE && pillPaintField != null && pillRadiusField != null &&
+        if (config.motionRangeY > 0f && handle.javaClass.name == HANDLE && pillPaintField != null && pillRadiusField != null &&
             rawY < touchStartY - 6f * density
-        ) upperWindow.prepare(handle, maxOffsetDp * density)
-        val limits = motionGeometry(handle, maxOffsetDp)?.extended ?: GestureHandleBounds.NONE
+        ) upperWindow.prepare(handle, config.motionRangeY * density)
+        val limits = motionGeometry(handle, config)?.extended ?: GestureHandleBounds.NONE
         trace.sample("input") { "fingerDy=${rawY - touchStartY} limits=$limits" }
         motion.move(
             rawX,
@@ -689,9 +731,14 @@ class GestureHandleHook : BaseHook() {
         )
     }
 
-    private fun motionGeometry(handle: View, capDp: Float, canvas: Canvas? = null): MotionGeometry? {
+    private fun motionGeometry(
+        handle: View,
+        config: Config,
+        canvas: Canvas? = null,
+        styledPill: RectF? = null,
+    ): MotionGeometry? {
         // 横屏快捷切换另有绘制几何，不能拿普通 NavigationHandle 的胶囊轮廓做限幅。
-        if (handle.javaClass.name != HANDLE || !capDp.isFinite() || capDp <= 0f) return null
+        if (handle.javaClass.name != HANDLE || (config.motionRangeX <= 0f && config.motionRangeY <= 0f)) return null
         val area = viewport.resolve(handle) ?: run {
             trace.sample("stock-unavailable") { "layout=${handle.width}x${handle.height} shown=${handle.isShown}" }
             return null
@@ -701,25 +748,36 @@ class GestureHandleHook : BaseHook() {
             return null
         }
         // 每次都获取当前胶囊外框。原有的手指命中检测仍可使用按尺寸缓存的几何。
-        val pill = runCatching {
-            if (canvas != null) refreshPillGeometryMethod?.invoke(handle, true)
-            getPillRectMethod?.invoke(handle) as? RectF
-        }.getOrNull() ?: return null
+        val pill = styledPill ?: measuredPill(handle, refresh = canvas != null)?.let { stock ->
+            lastConfig?.takeIf { it.pillGeometryChanged }?.let { styledPillRect(handle, stock, it) } ?: stock
+        } ?: return null
         val density = handle.resources.displayMetrics.density
         val fits = GestureHandleBounds.fitUpper(
             GestureHandleBounds.Edges(pill.left, pill.top, pill.right, pill.bottom),
             GestureHandleBounds.Edges(area.left, area.top, area.right, area.bottom),
             upperWindow.viewport(handle),
-            capDp * density,
-            2f * density
+            cap = config.motionRangeX * density,
+            margin = 2f * density,
+            verticalCap = config.motionRangeY * density,
         )
         return MotionGeometry(pill, fits.first, fits.second)
     }
 
-    private fun drawInUpperWindow(handle: View, pill: RectF, dx: Float, dy: Float, alpha: Float): Boolean {
+    private fun drawInUpperWindow(
+        handle: View,
+        pill: RectF,
+        dx: Float,
+        dy: Float,
+        alpha: Float,
+        appearance: PillTransform?,
+        effectFade: Float,
+        effects: GesturePillEffects.Style?,
+    ): Boolean {
         val paint = pillPaintField?.get(handle) as? Paint ?: return false
         val radius = pillRadiusField?.getFloat(handle) ?: return false
-        return upperWindow.show(handle, pill, dx, dy, paint, radius, alpha)
+        val radiusX = radius * (appearance?.scaleX ?: 1f)
+        val radiusY = radius * (appearance?.scaleY ?: 1f)
+        return upperWindow.show(handle, pill, dx, dy, paint, radiusX, radiusY, alpha, effectFade, effects)
     }
 
     private fun handleAt(frame: View?, rawX: Float, rawY: Float): View? {
@@ -733,7 +791,10 @@ class GestureHandleHook : BaseHook() {
             val location = IntArray(2)
             view.getLocationOnScreen(location)
             val density = view.resources.displayMetrics.density
-            val pill = cachedPillRect(view)?.rect
+            val pill = cachedPillRect(view)?.rect?.let { stock ->
+                if (getPillRectMethod == null) stock
+                else lastConfig?.takeIf { it.pillGeometryChanged }?.let { styledPillRect(view, stock, it) } ?: stock
+            }
             val onPill = pill != null &&
                 rawX >= location[0] + pill.left - 12f * density &&
                 rawX <= location[0] + pill.right + 12f * density &&
@@ -748,6 +809,25 @@ class GestureHandleHook : BaseHook() {
         }
         return null
     }
+
+    private fun styledPillRect(handle: View, stock: RectF, config: Config): RectF? {
+        if (handle.javaClass.name != HANDLE) return null
+        val gapDelta = config.pillBottomDp * handle.resources.displayMetrics.density
+        val bounds = GestureHandleBounds.resize(
+            GestureHandleBounds.Edges(stock.left, stock.top, stock.right, stock.bottom),
+            hostWidth = handle.width.toFloat(),
+            hostHeight = handle.height.toFloat(),
+            widthScale = config.pillWidthScale,
+            heightScale = config.pillHeightScale,
+            bottomOffset = gapDelta,
+        ) ?: return null
+        return RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
+    }
+
+    private fun measuredPill(handle: View, refresh: Boolean): RectF? = runCatching {
+        if (refresh) refreshPillGeometryMethod?.invoke(handle, true)
+        (getPillRectMethod?.invoke(handle) as? RectF)?.let(::RectF)
+    }.getOrNull()
 
     private fun pillRect(handle: View): RectF? {
         runCatching {
@@ -932,6 +1012,17 @@ class GestureHandleHook : BaseHook() {
         val extended: GestureHandleBounds,
     )
 
+    private class PillTransform(private val stock: RectF, val bounds: RectF) {
+        val scaleX = bounds.width() / stock.width()
+        val scaleY = bounds.height() / stock.height()
+
+        fun applyTo(canvas: Canvas) {
+            canvas.translate(bounds.centerX(), bounds.centerY())
+            canvas.scale(scaleX, scaleY)
+            canvas.translate(-stock.centerX(), -stock.centerY())
+        }
+    }
+
     private data class CachedPill(
         val width: Int,
         val height: Int,
@@ -955,11 +1046,21 @@ class GestureHandleHook : BaseHook() {
         val autoHideOnActivity: Boolean,
         val rules: Map<String, String>,
         val motionHoldMs: Float,
-        val motionScale: Float,
-        val motionRangeDp: Float,
+        val motionScaleX: Float,
+        val motionScaleY: Float,
+        val motionRangeX: Float,
+        val motionRangeY: Float,
         val motionReturn: Float,
         val hasPolicy: Boolean,
-    )
+        val pillHeightScale: Float,
+        val pillWidthScale: Float,
+        val pillOpacity: Float,
+        val pillEffects: GesturePillEffects.Style,
+        val pillBottomDp: Float,
+    ) {
+        val pillGeometryChanged: Boolean
+            get() = pillHeightScale != 1f || pillWidthScale != 1f || pillBottomDp != 0f
+    }
 
     private companion object {
         const val HANDLE = "com.android.systemui.navigationbar.gestural.NavigationHandle"

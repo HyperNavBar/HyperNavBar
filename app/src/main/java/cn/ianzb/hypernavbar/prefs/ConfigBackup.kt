@@ -62,7 +62,8 @@ object ConfigBackup {
             when (val value = json.get(key)) {
                 JSONObject.NULL -> null
                 is JSONArray -> value.stringSet()
-                is Number -> if (OptionRegistry.find(key)?.type == OptionType.SLIDER) {
+                is Number -> if (OptionRegistry.find(key)?.type == OptionType.SLIDER ||
+                    OptionRegistry.all().any { it.legacySliderKey == key }) {
                     value.toFloat().also { require(it.isFinite()) }
                 } else {
                     value

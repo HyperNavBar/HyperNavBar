@@ -94,31 +94,45 @@ internal class GestureHandleUpperWindow(private val trace: GestureHandleTrace) {
         return bounds
     }
 
-    fun show(handle: View, pill: RectF, dx: Float, dy: Float, paint: Paint, radius: Float, fade: Float): Boolean {
+    fun show(
+        handle: View,
+        pill: RectF,
+        dx: Float,
+        dy: Float,
+        paint: Paint,
+        radiusX: Float,
+        radiusY: Float,
+        fade: Float,
+        effectFade: Float,
+        effects: GesturePillEffects.Style?,
+    ): Boolean {
         val view = panel ?: return false
         val area = viewport(handle) ?: return false
-        if (radius <= 0f || !radius.isFinite() ||
+        if (radiusX <= 0f || radiusY <= 0f || !radiusX.isFinite() || !radiusY.isFinite() ||
             pill.left + dx < area.left || pill.right + dx > area.right ||
             pill.top + dy < area.top || pill.bottom + dy > area.bottom
         ) {
-            trace.sample("panel-rejected") { "pill=$pill offset=($dx,$dy) radius=$radius bounds=$area" }
+            trace.sample("panel-rejected") { "pill=$pill offset=($dx,$dy) radii=($radiusX,$radiusY) bounds=$area" }
             return false
         }
-        var alpha = fade
+        var hostAlpha = 1f
         var target: View? = handle
         while (target != null) {
-            alpha *= target.alpha * target.transitionAlpha
+            hostAlpha *= target.alpha * target.transitionAlpha
             target = target.parent as? View
         }
         view.removeCallbacks(cleanup)
         finishing = false
         view.postDelayed(cleanup, 1_600L)
         view.paint.set(paint)
-        view.paint.alpha = (paint.alpha * alpha).roundToInt().coerceIn(0, 255)
+        view.paint.alpha = (paint.alpha * fade * hostAlpha).roundToInt().coerceIn(0, 255)
         view.pill.set(pill)
         view.pill.offset(dx + handleLocation[0] - panelLocation[0], dy + handleLocation[1] - panelLocation[1])
-        view.radius = radius
-        trace.sample("panel-accepted") { "pill=${view.pill} radius=$radius alpha=${view.paint.alpha} dy=$dy" }
+        view.effectFade = effectFade * hostAlpha
+        view.effects = effects
+        view.radiusX = radiusX
+        view.radiusY = radiusY
+        trace.sample("panel-accepted") { "pill=${view.pill} radii=($radiusX,$radiusY) alpha=${view.paint.alpha} dy=$dy" }
         view.invalidate()
         return true
     }
@@ -165,16 +179,34 @@ internal class GestureHandleUpperWindow(private val trace: GestureHandleTrace) {
     private class PillView(context: Context, private val trace: GestureHandleTrace) : View(context) {
         val pill = RectF()
         val paint = Paint()
-        var radius = 0f
+        private val renderer = GesturePillEffects()
+        var effectFade = 0f
+        var effects: GesturePillEffects.Style? = null
+        var radiusX = 0f
+        var radiusY = 0f
 
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
+        override fun onDetachedFromWindow() {
+            renderer.clear(this)
+            super.onDetachedFromWindow()
+        }
+
         override fun onDraw(canvas: Canvas) {
+            val style = effects
+            if (style != null && !pill.isEmpty) {
+                renderer.draw(this, canvas, pill, 0f, 0f, minOf(radiusX, radiusY), effectFade, style.blurDp)
+            } else {
+                renderer.clear(this)
+            }
             if (!pill.isEmpty) {
                 trace.sample("panel-draw") { "pill=$pill alpha=${paint.alpha}" }
-                canvas.drawRoundRect(pill, radius, radius, paint)
+                canvas.drawRoundRect(pill, radiusX, radiusY, paint)
+                if (style != null) {
+                    renderer.drawStroke(this, canvas, pill, 0f, 0f, radiusX, radiusY, effectFade, style)
+                }
             }
         }
     }

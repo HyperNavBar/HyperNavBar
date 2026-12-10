@@ -48,6 +48,15 @@ class GestureHandleMotionTest {
     }
 
     @Test
+    fun configure_verticalAndHorizontalFactorsAreIndependent() {
+        val motion = GestureHandleMotion().apply { configure(260L, 0f, 1f, verticalFollowFactor = 1f) }
+        motion.start(0f, 0f, 0L)
+        motion.move(20f, -20f, 24f, 24f, 24f, 24f, 16L)
+        val frame = motion.frame(32L)
+        assertTrue(frame.x == 0f && frame.y < 0f)
+    }
+
+    @Test
     fun configure_holdDelaysTheReturn() {
         val immediate = GestureHandleMotion().apply { configure(0L, 0.5f, 1f) }
         val delayed = GestureHandleMotion().apply { configure(500L, 0.5f, 1f) }

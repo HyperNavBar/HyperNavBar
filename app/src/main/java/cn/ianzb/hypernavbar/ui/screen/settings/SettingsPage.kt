@@ -391,6 +391,7 @@ private fun moduleOptionTypes(): Map<String, OptionType> = buildMap {
     OptionRegistry.all().forEach { spec ->
         if (spec.type != OptionType.ARROW) {
             put(spec.key, spec.type)
+            spec.legacySliderKey?.let { put(it, OptionType.SLIDER) }
             spec.masterKey?.let { put(it, OptionType.SWITCH) }
         }
     }

@@ -1,5 +1,7 @@
 package cn.ianzb.hypernavbar.hook.gesture
 
+import cn.ianzb.hypernavbar.hook.prefs.GesturePillSlider
+
 /**
  * 小白条滑动跟随的阻尼弹簧。
  *
@@ -23,14 +25,16 @@ internal class GestureHandleMotion {
     private var holdUntil = 0L
     private var releasedAt = 0L
     private var dragging = false
-    private var holdMs = DEFAULT_HOLD_MS
-    private var followFactor = DEFAULT_FOLLOW_SCALE
-    private var returnScale = 1f
+    private var holdMs = GesturePillSlider.RETURN_HOLD.default.toLong()
+    private var followFactor = GesturePillSlider.FOLLOW_SCALE_X.default / 100f
+    private var verticalFollowFactor = GesturePillSlider.FOLLOW_SCALE_Y.default / 100f
+    private var returnScale = GesturePillSlider.RETURN_SPEED.default / 100f
 
     /** 应用用户可调参数：松手停留时长、跟随幅度、回弹速度倍率。 */
-    fun configure(holdMs: Long, followFactor: Float, returnScale: Float) {
+    fun configure(holdMs: Long, followFactor: Float, returnScale: Float, verticalFollowFactor: Float = followFactor) {
         this.holdMs = holdMs.coerceIn(0L, 2_000L)
         this.followFactor = followFactor.coerceIn(0f, 1.5f)
+        this.verticalFollowFactor = verticalFollowFactor.coerceIn(0f, 1.5f)
         this.returnScale = returnScale.coerceIn(0.25f, 4f)
     }
 
@@ -54,7 +58,7 @@ internal class GestureHandleMotion {
         up = maxUp
         down = maxDown
         targetX = resisted((rawX - startX) * followFactor, maxLeft, maxRight)
-        targetY = resisted((rawY - startY) * followFactor, maxUp, maxDown)
+        targetY = resisted((rawY - startY) * verticalFollowFactor, maxUp, maxDown)
     }
 
     fun movedBeyond(rawX: Float, rawY: Float, slop: Float): Boolean {
@@ -165,18 +169,6 @@ internal class GestureHandleMotion {
     private fun clamp(value: Float, min: Float, max: Float): Float = maxOf(min, minOf(max, value))
 
     companion object {
-        /** 默认松手停留时长（毫秒）。 */
-        const val DEFAULT_HOLD_MS = 260L
-
-        /** 默认跟随幅度（位移比例）。 */
-        const val DEFAULT_FOLLOW_SCALE = 0.5f
-
-        /** 默认单方向最大位移（dp）。 */
-        const val DEFAULT_RANGE_DP = 24f
-
-        /** 默认回弹速度倍率。 */
-        const val DEFAULT_RETURN_SCALE = 1f
-
         private const val HOST_HOLD_MS = 200L
         private const val DRAG_STIFFNESS = 150f
         private const val DRAG_DAMPING = 25f

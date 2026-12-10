@@ -51,7 +51,7 @@ fun HookSliderCard(
     val enabled = rememberDependencyEnabled(spec)
     val masterKey = spec.masterKey
     val masterEnabled = if (masterKey != null) ConfigState.bool(masterKey, false) else true
-    val value = ConfigState.float(spec.key, spec.defaultFloat)
+    val value = sliderValue(spec)
     var showDialog by remember { mutableStateOf(false) }
     val unit = if (spec.sliderUnitRes != 0) stringResource(spec.sliderUnitRes) else ""
 
@@ -113,7 +113,7 @@ private fun SliderValueDialog(
     unit: String,
     onDismiss: () -> Unit,
 ) {
-    val current = ConfigState.float(spec.key, spec.defaultFloat)
+    val current = sliderValue(spec)
     val input = rememberTextFieldState(formatNumber(current, spec.sliderDecimals))
 
     AppDialog(
@@ -199,6 +199,13 @@ private fun SliderValueDialog(
             }
         }
     }
+}
+
+private fun sliderValue(spec: OptionSpec): Float {
+    val legacyKey = spec.legacySliderKey ?: return ConfigState.float(spec.key, spec.defaultFloat)
+    val fallback = ConfigState.float(legacyKey, spec.defaultFloat)
+    return ConfigState.float(spec.key, fallback).takeIf { it.isFinite() }
+        ?.coerceIn(spec.sliderMin, spec.sliderMax) ?: spec.defaultFloat
 }
 
 private fun sliderSteps(spec: OptionSpec): Int {

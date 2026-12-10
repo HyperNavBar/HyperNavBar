@@ -36,6 +36,16 @@ object HookKeys {
     const val RULE_PAYLOAD_PREFIX = "rule_payload_"
 
     /** 小白条（手势提示线）总开关。 */
+    const val GESTURE_PILL_BLUR_RADIUS = "gesture_pill_blur_radius"
+    const val GESTURE_PILL_STROKE = "gesture_pill_stroke"
+    const val GESTURE_PILL_STROKE_WIDTH = "gesture_pill_stroke_width"
+    const val GESTURE_PILL_STROKE_OPACITY = "gesture_pill_stroke_opacity"
+    const val GESTURE_PILL_STROKE_COLOR = "gesture_pill_stroke_color"
+    const val GESTURE_PILL_BLUR = "gesture_pill_blur"
+    const val GESTURE_PILL_HEIGHT = "gesture_pill_height"
+    const val GESTURE_PILL_WIDTH = "gesture_pill_width"
+    const val GESTURE_PILL_OPACITY = "gesture_pill_opacity"
+    const val GESTURE_PILL_BOTTOM = "gesture_pill_bottom"
     const val GESTURE_HANDLE = "gesture_handle"
 
     /** 小白条滑动跟随动画：拖动时提示线跟随手指、松手回弹。 */
@@ -45,6 +55,10 @@ object HookKeys {
     const val GESTURE_MOTION_HOLD = "gesture_handle_motion_hold"
 
     /** 滑动跟随：跟随幅度（百分比 0–100）。 */
+    const val GESTURE_MOTION_SCALE_X = "gesture_handle_motion_scale_x"
+    const val GESTURE_MOTION_SCALE_Y = "gesture_handle_motion_scale_y"
+    const val GESTURE_MOTION_RANGE_X = "gesture_handle_motion_range_x"
+    const val GESTURE_MOTION_RANGE_Y = "gesture_handle_motion_range_y"
     const val GESTURE_MOTION_SCALE = "gesture_handle_motion_scale"
 
     /** 滑动跟随：单方向最大位移（dp）。 */

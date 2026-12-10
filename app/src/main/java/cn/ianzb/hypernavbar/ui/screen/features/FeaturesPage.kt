@@ -1,40 +1,43 @@
 package cn.ianzb.hypernavbar.ui.screen.features
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cn.ianzb.hypernavbar.R
+import cn.ianzb.hypernavbar.hook.prefs.GesturePillSlider
 import cn.ianzb.hypernavbar.prefs.ConfigState
 import cn.ianzb.hypernavbar.prefs.OptionSpec
 import cn.ianzb.hypernavbar.prefs.OptionType
 import cn.ianzb.hypernavbar.prefs.OsRequirement
+import cn.ianzb.hypernavbar.ui.component.AppArrowPreference
+import cn.ianzb.hypernavbar.ui.component.AppSectionCard
+import cn.ianzb.hypernavbar.ui.component.QuickActionsAction
+import cn.ianzb.hypernavbar.ui.component.SubPageScaffold
 import cn.ianzb.hypernavbar.ui.component.pref.HookOptionsPage
+import cn.ianzb.hypernavbar.ui.component.pref.HookOptionView
+import cn.ianzb.hypernavbar.ui.component.pref.HookSectionCard
+import cn.ianzb.hypernavbar.ui.component.pref.HookSubPage
 import cn.ianzb.hypernavbar.ui.component.pref.HookSection
 import cn.ianzb.hypernavbar.ui.screen.subpage.AppSubPage
 import cn.ianzb.hypernavbar.ui.screen.subpage.rememberOpenAppSubPage
+import cn.ianzb.hypernavbar.ui.util.LocalSubPageScrollBehavior
+import cn.ianzb.hypernavbar.ui.util.pageScrollModifiers
 import cn.ianzb.hypernavbar.xposed.XposedServiceManager
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
 /**
  * 功能页：Hook 相关功能的统一入口。
  *
- * 目前包含「强制生效」「模块」分区，以及作用域 / 安全模式二级页入口。
+ * 高级功能与手势提示线设置使用二级页，模块管理入口显示在功能首页。
  * 规则注入与旧版残留还原为核心机制，默认自动启用，不提供界面开关。
  */
 @Composable
@@ -42,10 +45,19 @@ fun FeaturesPageView(
     isBlurEnabled: Boolean = true,
     extraBottomPadding: Dp = 0.dp,
 ) {
+    val openAdvanced = rememberOpenAppSubPage(AppSubPage.AdvancedFeatures)
+    val openAppearance = rememberOpenAppSubPage(AppSubPage.GestureAppearance)
+    val openAnimation = rememberOpenAppSubPage(AppSubPage.GestureAnimationRules)
     val openScope = rememberOpenAppSubPage(AppSubPage.Scope)
     val openSafeMode = rememberOpenAppSubPage(AppSubPage.SafeMode)
-    val specs = remember { featureSpecs() }
-    val sections = remember(specs) { featureSections(specs) }
+    val (advanced, gesture, appearance, animation, module) = remember { featureSections(featureSpecs()) }
+    val pages = listOf(
+        HookSubPage(advanced.titleRes, advanced.specs, openAdvanced),
+        HookSubPage(appearance.titleRes, appearance.specs, openAppearance),
+        HookSubPage(animation.titleRes, animation.specs, openAnimation),
+        HookSubPage(AppSubPage.Scope.titleRes, listOf(specByKey(module.specs, "feature_scope")), openScope),
+        HookSubPage(AppSubPage.SafeMode.titleRes, listOf(specByKey(module.specs, "feature_safemode")), openSafeMode),
+    )
 
     // 开启「手势提示线」时申请 SystemUI 作用域（Hook 仅安装在系统界面进程）
     val gestureEnabled = ConfigState.bool("gesture_handle", false)
@@ -57,12 +69,10 @@ fun FeaturesPageView(
 
     HookOptionsPage(
         title = stringResource(R.string.tab_features),
-        sections = sections,
+        sections = listOf(gesture, module),
+        subPages = pages,
         isBlurEnabled = isBlurEnabled,
         extraBottomPadding = extraBottomPadding,
-        topContent = { FeatureNotice() },
-        // 右上角「重启」入口：按规范打开重启弹窗（弹窗内包含系统界面），
-        // 修改手势提示线开关 / 作用域后，用于让 SystemUI 侧 Hook 重新加载。
         customActionPackages = listOf(XposedServiceManager.SYSTEM_UI_PACKAGE),
         onArrowClick = { spec ->
             when (spec.key) {
@@ -70,35 +80,65 @@ fun FeaturesPageView(
                 "feature_safemode" -> openSafeMode()
             }
         },
+        topContent = {
+            AppSectionCard(topSpace = 12.dp) {
+                AppArrowPreference(title = stringResource(advanced.titleRes), onClick = openAdvanced)
+            }
+        },
+        sectionActions = { section ->
+            if (section == gesture) {
+                AppArrowPreference(title = stringResource(appearance.titleRes), onClick = openAppearance)
+                AppArrowPreference(title = stringResource(animation.titleRes), onClick = openAnimation)
+            }
+        },
     )
 }
 
-/** 顶部提示：说明 Hook 的系统版本要求（HyperOS 3.3 / 4.x）。 */
 @Composable
-private fun FeatureNotice() {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .padding(top = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.Top,
+internal fun FeatureGroupPage(page: AppSubPage, isBlurEnabled: Boolean, onBack: () -> Unit) {
+    val note = when (page) {
+        AppSubPage.AdvancedFeatures -> R.string.feature_note_advanced
+        AppSubPage.GestureAppearance -> R.string.feature_note_appearance
+        AppSubPage.GestureAnimationRules -> R.string.feature_note_animation
+        else -> error("Unsupported feature page: ${page.name}")
+    }
+    val sections = remember(page) {
+        val specs = featureSpecs()
+        if (page == AppSubPage.GestureAnimationRules) animationSections(specs)
+        else listOf(featureSections(specs).first { it.titleRes == page.titleRes })
+    }
+    SubPageScaffold(
+        title = stringResource(page.titleRes),
+        isBlurEnabled = isBlurEnabled,
+        onBack = onBack,
+        topBarActions = {
+            if (page == AppSubPage.GestureAppearance || page == AppSubPage.GestureAnimationRules) {
+                QuickActionsAction(listOf(XposedServiceManager.SYSTEM_UI_PACKAGE))
+            }
+        },
+    ) { padding ->
+        val state = rememberLazyListState()
+        val scrollBehavior = checkNotNull(LocalSubPageScrollBehavior.current)
+        LazyColumn(
+            state = state,
+            modifier = Modifier.fillMaxSize().pageScrollModifiers(true, scrollBehavior, contentState = state),
+            contentPadding = padding,
         ) {
-            Icon(
-                imageVector = MiuixIcons.Symbol.Info.toImageVector(),
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.width(12.dp))
-            MiuixText(
-                text = stringResource(R.string.features_notice),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.body2,
-            )
+            item(key = note) {
+                MiuixText(
+                    text = stringResource(note),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.footnote2,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            sections.forEach { section ->
+                item(key = section.titleRes) {
+                    HookSectionCard(section, showTitle = page == AppSubPage.GestureAnimationRules) {
+                        section.specs.forEach { spec -> HookOptionView(spec = spec) }
+                    }
+                }
+            }
         }
     }
 }
@@ -118,24 +158,61 @@ private fun featureSections(specs: List<OptionSpec>): List<HookSection> = listOf
     ),
     HookSection(
         titleRes = R.string.section_gesture,
+        specs = listOf(specByKey(specs, "gesture_handle")),
+    ),
+    HookSection(
+        titleRes = R.string.gesture_appearance,
         specs = listOf(
-            specByKey(specs, "gesture_handle"),
-            specByKey(specs, "gesture_handle_motion"),
-            specByKey(specs, "gesture_handle_motion_hold"),
-            specByKey(specs, "gesture_handle_motion_scale"),
-            specByKey(specs, "gesture_handle_motion_range"),
-            specByKey(specs, "gesture_handle_motion_return"),
-            specByKey(specs, "gesture_handle_touch_reveal"),
-            specByKey(specs, "gesture_handle_global_mode"),
-            specByKey(specs, "gesture_handle_auto_hide_on_activity"),
-            specByKey(specs, "gesture_handle_follow_rules"),
+            specByKey(specs, GesturePillSlider.HEIGHT.key),
+            specByKey(specs, GesturePillSlider.WIDTH.key),
+            specByKey(specs, "gesture_pill_blur"),
+            specByKey(specs, GesturePillSlider.BLUR_RADIUS.key),
+            specByKey(specs, GesturePillSlider.OPACITY.key),
+            specByKey(specs, GesturePillSlider.BOTTOM.key),
+            specByKey(specs, "gesture_pill_stroke"),
+            specByKey(specs, GesturePillSlider.STROKE_WIDTH.key),
+            specByKey(specs, GesturePillSlider.STROKE_OPACITY.key),
+            specByKey(specs, "gesture_pill_stroke_color"),
         ),
+    ),
+    HookSection(
+        titleRes = R.string.gesture_animation_rules,
+        specs = animationSections(specs).flatMap { it.specs },
     ),
     HookSection(
         titleRes = R.string.section_module,
         specs = listOf(
             specByKey(specs, "feature_scope"),
             specByKey(specs, "feature_safemode"),
+        ),
+    ),
+)
+
+private fun animationSections(specs: List<OptionSpec>): List<HookSection> = listOf(
+    HookSection(
+        titleRes = R.string.gesture_visibility_group,
+        specs = listOf(
+            specByKey(specs, "gesture_handle_global_mode"),
+            specByKey(specs, "gesture_handle_follow_rules"),
+            specByKey(specs, "gesture_handle_touch_reveal"),
+            specByKey(specs, "gesture_handle_auto_hide_on_activity"),
+        ),
+    ),
+    HookSection(
+        titleRes = R.string.gesture_follow_group,
+        specs = listOf(
+            specByKey(specs, "gesture_handle_motion"),
+            specByKey(specs, GesturePillSlider.FOLLOW_SCALE_Y.key),
+            specByKey(specs, GesturePillSlider.FOLLOW_RANGE_Y.key),
+            specByKey(specs, GesturePillSlider.FOLLOW_SCALE_X.key),
+            specByKey(specs, GesturePillSlider.FOLLOW_RANGE_X.key),
+        ),
+    ),
+    HookSection(
+        titleRes = R.string.gesture_return_group,
+        specs = listOf(
+            specByKey(specs, GesturePillSlider.RETURN_HOLD.key),
+            specByKey(specs, GesturePillSlider.RETURN_SPEED.key),
         ),
     ),
 )
@@ -211,6 +288,55 @@ internal fun featureSpecs(): List<OptionSpec> = listOf(
         // 手势提示线 Hook 仅 HyperOS 4.0 提供
         osRequirement = OsRequirement.OS_4,
     ),
+    pillSlider(
+        GesturePillSlider.HEIGHT, R.string.gesture_pill_height, step = 5f,
+    ),
+    pillSlider(
+        GesturePillSlider.WIDTH, R.string.gesture_pill_width, step = 5f,
+    ),
+    OptionSpec(
+        key = "gesture_pill_blur",
+        type = OptionType.SWITCH,
+        titleRes = R.string.gesture_pill_blur,
+        summaryRes = R.string.gesture_pill_blur_summary,
+        dependsOn = "gesture_handle",
+    ),
+    pillSlider(
+        GesturePillSlider.BLUR_RADIUS, R.string.gesture_pill_blur_radius, step = 1f,
+        dependsOn = "gesture_pill_blur",
+        unitRes = R.string.gesture_unit_dp,
+    ),
+    OptionSpec(
+        key = "gesture_pill_stroke",
+        type = OptionType.SWITCH,
+        titleRes = R.string.gesture_pill_stroke,
+        dependsOn = "gesture_handle",
+    ),
+    pillSlider(
+        GesturePillSlider.STROKE_WIDTH, R.string.gesture_pill_stroke_width, step = 0.5f,
+        dependsOn = "gesture_pill_stroke",
+        unitRes = R.string.gesture_unit_dp,
+        decimals = 1,
+    ),
+    pillSlider(
+        GesturePillSlider.STROKE_OPACITY, R.string.gesture_pill_stroke_opacity, step = 5f,
+        dependsOn = "gesture_pill_stroke",
+    ),
+    OptionSpec(
+        key = "gesture_pill_stroke_color",
+        type = OptionType.TEXT,
+        titleRes = R.string.gesture_pill_stroke_color,
+        dependsOn = "gesture_pill_stroke",
+        defaultString = "#FFFFFF",
+        summaryRes = R.string.gesture_pill_stroke_color_summary,
+    ),
+    pillSlider(
+        GesturePillSlider.OPACITY, R.string.gesture_pill_opacity, step = 5f,
+    ),
+    pillSlider(
+        GesturePillSlider.BOTTOM, R.string.gesture_pill_bottom, step = 1f,
+        unitRes = R.string.gesture_unit_dp,
+    ),
     OptionSpec(
         key = "gesture_handle_motion",
         type = OptionType.SWITCH,
@@ -228,56 +354,88 @@ internal fun featureSpecs(): List<OptionSpec> = listOf(
         dependsOn = "gesture_handle",
     ),
     OptionSpec(
-        key = "gesture_handle_motion_hold",
+        key = GesturePillSlider.RETURN_HOLD.key,
         type = OptionType.SLIDER,
         titleRes = R.string.gesture_motion_hold_title,
         summaryRes = R.string.gesture_motion_hold_summary,
-        defaultFloat = 260f,
+        defaultFloat = GesturePillSlider.RETURN_HOLD.default,
         dependsOn = "gesture_handle_motion",
-        sliderMin = 0f,
-        sliderMax = 800f,
+        sliderMin = GesturePillSlider.RETURN_HOLD.min,
+        sliderMax = GesturePillSlider.RETURN_HOLD.max,
         sliderStep = 20f,
         sliderDecimals = 0,
         sliderUnitRes = R.string.gesture_unit_ms,
         sliderValueLabelRes = R.string.gesture_motion_hold_title,
     ),
     OptionSpec(
-        key = "gesture_handle_motion_scale",
+        key = GesturePillSlider.FOLLOW_SCALE_X.key,
+        legacySliderKey = GesturePillSlider.FOLLOW_SCALE_X.legacyKey,
         type = OptionType.SLIDER,
-        titleRes = R.string.gesture_motion_scale_title,
+        titleRes = R.string.gesture_motion_scale_x_title,
         summaryRes = R.string.gesture_motion_scale_summary,
-        defaultFloat = 50f,
+        defaultFloat = GesturePillSlider.FOLLOW_SCALE_X.default,
         dependsOn = "gesture_handle_motion",
-        sliderMin = 0f,
-        sliderMax = 100f,
+        sliderMin = GesturePillSlider.FOLLOW_SCALE_X.min,
+        sliderMax = GesturePillSlider.FOLLOW_SCALE_X.max,
         sliderStep = 5f,
         sliderDecimals = 0,
         sliderUnitRes = R.string.gesture_unit_percent,
-        sliderValueLabelRes = R.string.gesture_motion_scale_title,
+        sliderValueLabelRes = R.string.gesture_motion_scale_x_title,
     ),
     OptionSpec(
-        key = "gesture_handle_motion_range",
+        key = GesturePillSlider.FOLLOW_SCALE_Y.key,
+        legacySliderKey = GesturePillSlider.FOLLOW_SCALE_Y.legacyKey,
         type = OptionType.SLIDER,
-        titleRes = R.string.gesture_motion_range_title,
-        summaryRes = R.string.gesture_motion_range_summary,
-        defaultFloat = 24f,
+        titleRes = R.string.gesture_motion_scale_y_title,
+        summaryRes = R.string.gesture_motion_scale_summary,
+        defaultFloat = GesturePillSlider.FOLLOW_SCALE_Y.default,
         dependsOn = "gesture_handle_motion",
-        sliderMin = 0f,
-        sliderMax = 48f,
+        sliderMin = GesturePillSlider.FOLLOW_SCALE_Y.min,
+        sliderMax = GesturePillSlider.FOLLOW_SCALE_Y.max,
+        sliderStep = 5f,
+        sliderDecimals = 0,
+        sliderUnitRes = R.string.gesture_unit_percent,
+        sliderValueLabelRes = R.string.gesture_motion_scale_y_title,
+    ),
+    OptionSpec(
+        key = GesturePillSlider.FOLLOW_RANGE_X.key,
+        legacySliderKey = GesturePillSlider.FOLLOW_RANGE_X.legacyKey,
+        type = OptionType.SLIDER,
+        titleRes = R.string.gesture_motion_range_x_title,
+        summaryRes = R.string.gesture_motion_range_summary,
+        defaultFloat = GesturePillSlider.FOLLOW_RANGE_X.default,
+        dependsOn = "gesture_handle_motion",
+        sliderMin = GesturePillSlider.FOLLOW_RANGE_X.min,
+        sliderMax = GesturePillSlider.FOLLOW_RANGE_X.max,
         sliderStep = 2f,
         sliderDecimals = 0,
         sliderUnitRes = R.string.gesture_unit_dp,
-        sliderValueLabelRes = R.string.gesture_motion_range_title,
+        sliderValueLabelRes = R.string.gesture_motion_range_x_title,
     ),
     OptionSpec(
-        key = "gesture_handle_motion_return",
+        key = GesturePillSlider.FOLLOW_RANGE_Y.key,
+        legacySliderKey = GesturePillSlider.FOLLOW_RANGE_Y.legacyKey,
+        type = OptionType.SLIDER,
+        titleRes = R.string.gesture_motion_range_y_title,
+        summaryRes = R.string.gesture_motion_range_summary,
+        defaultFloat = GesturePillSlider.FOLLOW_RANGE_Y.default,
+        dependsOn = "gesture_handle_motion",
+        sliderMin = GesturePillSlider.FOLLOW_RANGE_Y.min,
+        sliderMax = GesturePillSlider.FOLLOW_RANGE_Y.max,
+        sliderStep = 2f,
+        sliderDecimals = 0,
+        sliderUnitRes = R.string.gesture_unit_dp,
+        sliderValueLabelRes = R.string.gesture_motion_range_y_title,
+    ),
+    OptionSpec(
+        key = GesturePillSlider.RETURN_SPEED.key,
         type = OptionType.SLIDER,
         titleRes = R.string.gesture_motion_return_title,
         summaryRes = R.string.gesture_motion_return_summary,
-        defaultFloat = 100f,
+        defaultFloat = GesturePillSlider.RETURN_SPEED.default,
         dependsOn = "gesture_handle_motion",
-        sliderMin = 50f,
-        sliderMax = 200f,
+        sliderMin = GesturePillSlider.RETURN_SPEED.min,
+        sliderMax = GesturePillSlider.RETURN_SPEED.max,
         sliderStep = 10f,
         sliderDecimals = 0,
         sliderUnitRes = R.string.gesture_unit_percent,
@@ -330,4 +488,25 @@ internal fun featureSpecs(): List<OptionSpec> = listOf(
         type = OptionType.ARROW,
         titleRes = R.string.features_safemode_title,
     ),
+)
+
+private fun pillSlider(
+    slider: GesturePillSlider,
+    titleRes: Int,
+    step: Float,
+    dependsOn: String = "gesture_handle",
+    unitRes: Int = R.string.gesture_unit_percent,
+    decimals: Int = 0,
+): OptionSpec = OptionSpec(
+    key = slider.key,
+    type = OptionType.SLIDER,
+    titleRes = titleRes,
+    defaultFloat = slider.default,
+    dependsOn = dependsOn,
+    sliderMin = slider.min,
+    sliderMax = slider.max,
+    sliderStep = step,
+    sliderDecimals = decimals,
+    sliderUnitRes = unitRes,
+    sliderValueLabelRes = titleRes,
 )

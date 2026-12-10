@@ -10,6 +10,29 @@ class GestureHandleBoundsTest {
     private val upperPanel = Edges(-160f, -64f, 268f, 24f)
 
     @Test
+    fun appearanceKeepsHorizontalCenterAndOffsetsTheBottomEdge() {
+        val styled = GestureHandleBounds.resize(pill, 108f, 24f, 0.5f, 2f, 3f)
+        assertEquals(Edges(29f, 5f, 79f, 13f), styled)
+    }
+
+    @Test
+    fun appearanceClampsSizeAndBottomGapToTheHost() {
+        val enlarged = GestureHandleBounds.resize(pill, 108f, 24f, 1.5f, 2f, 30f)
+        val lowered = GestureHandleBounds.resize(pill, 108f, 24f, 1f, 1f, -30f)
+        assertEquals(Edges(0f, 0f, 108f, 8f), enlarged)
+        assertEquals(Edges(4f, 20f, 104f, 24f), lowered)
+    }
+
+    @Test
+    fun zeroHorizontalRangeStillAllowsVerticalMotion() {
+        val (local, extended) = GestureHandleBounds.fitUpper(
+            pill, handle, upperPanel, cap = 0f, margin = 2f, verticalCap = 16f,
+        )
+        assertEquals(GestureHandleBounds(0f, 0f, 10f, 6f), local)
+        assertEquals(GestureHandleBounds(0f, 0f, 16f, 6f), extended)
+    }
+
+    @Test
     fun tallerPanelExtendsOnlyTheUpwardRange() {
         val (local, extended) = GestureHandleBounds.fitUpper(pill, handle, upperPanel, 48f, 2f)
         assertEquals(GestureHandleBounds(2f, 2f, 10f, 6f), local)

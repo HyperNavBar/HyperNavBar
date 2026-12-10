@@ -148,6 +148,7 @@ fun HookOptionsPage(
     onArrowClick: (OptionSpec) -> Unit = {},
     customActionPackages: List<String> = emptyList(),
     topBarActions: (@Composable () -> Unit)? = null,
+    sectionActions: @Composable (HookSection) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
@@ -342,6 +343,7 @@ fun HookOptionsPage(
                                     onArrowClick = { onArrowClick(spec) },
                                 )
                             }
+                            sectionActions(section)
                         }
                     }
                 }
@@ -366,6 +368,7 @@ fun HookSectionCard(
     modifier: Modifier = Modifier,
     highlight: Boolean = false,
     followsContent: Boolean = false,
+    showTitle: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val osVersion = remember { SystemVersion.current() }
@@ -374,7 +377,7 @@ fun HookSectionCard(
         .firstOrNull { it.noteRes != 0 && !it.satisfiedBy(osVersion) }
         ?.noteRes
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionTitle(text = hookSectionTitle(section))
+        if (showTitle) SectionTitle(text = hookSectionTitle(section))
         if (unmetNoteRes != null) {
             MiuixText(
                 text = stringResource(unmetNoteRes),

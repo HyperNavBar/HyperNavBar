@@ -13,6 +13,7 @@ import cn.ianzb.hypernavbar.LicenseActivity
 import cn.ianzb.hypernavbar.R
 import cn.ianzb.hypernavbar.ui.component.SubPageScaffold
 import cn.ianzb.hypernavbar.ui.screen.about.LicensePageContent
+import cn.ianzb.hypernavbar.ui.screen.features.FeatureGroupPage
 import cn.ianzb.hypernavbar.ui.screen.safemode.SafeModeActivity
 import cn.ianzb.hypernavbar.ui.screen.safemode.SafeModeContent
 import cn.ianzb.hypernavbar.ui.screen.scope.ScopeListActivity
@@ -21,7 +22,10 @@ import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 
-internal enum class AppSubPage(val titleRes: Int, val activity: Class<out Activity>) {
+internal enum class AppSubPage(val titleRes: Int, val activity: Class<out Activity>? = null) {
+    AdvancedFeatures(R.string.section_force),
+    GestureAppearance(R.string.gesture_appearance),
+    GestureAnimationRules(R.string.gesture_animation_rules),
     Scope(R.string.home_scope, ScopeListActivity::class.java),
     SafeMode(R.string.safe_mode_manage, SafeModeActivity::class.java),
     Licenses(R.string.third_party_licenses_title, LicenseActivity::class.java),
@@ -56,7 +60,7 @@ internal fun rememberOpenAppSubPage(page: AppSubPage): () -> Unit {
             if (openInHost != null) {
                 openInHost(page)
             } else {
-                context.startActivity(Intent(context, page.activity))
+                page.activity?.let { context.startActivity(Intent(context, it)) }
             }
         }
     }
@@ -68,6 +72,10 @@ internal fun AppSubPageContent(page: AppSubPage, isBlurEnabled: Boolean, onBack:
         LicensePageContent(onBack = onBack, isBlurEnabled = isBlurEnabled)
         return
     }
+    if (page == AppSubPage.AdvancedFeatures || page == AppSubPage.GestureAppearance || page == AppSubPage.GestureAnimationRules) {
+        FeatureGroupPage(page, isBlurEnabled, onBack)
+        return
+    }
     SubPageScaffold(
         title = stringResource(page.titleRes),
         isBlurEnabled = isBlurEnabled,
@@ -76,7 +84,6 @@ internal fun AppSubPageContent(page: AppSubPage, isBlurEnabled: Boolean, onBack:
         when (page) {
             AppSubPage.Scope -> ScopeListContent(padding)
             AppSubPage.SafeMode -> SafeModeContent(padding)
-            AppSubPage.Licenses -> Unit
         }
     }
 }

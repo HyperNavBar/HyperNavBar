@@ -71,10 +71,12 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -422,7 +424,7 @@ fun JsonRuleEditorSheet(
                 onDismiss()
             }) {
                 Icon(
-                    MiuixIcons.Close,
+                    MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.rules_cancel),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
@@ -436,7 +438,7 @@ fun JsonRuleEditorSheet(
                 onDismiss()
             }) {
                 Icon(
-                    MiuixIcons.Ok,
+                    Icons.Default.Check,
                     contentDescription = stringResource(R.string.editor_save),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
@@ -609,7 +611,7 @@ fun JsonRuleEditorSheet(
                         )
                         IconButton(onClick = { showDeleteConfirm = pkg }) {
                             Icon(
-                                MiuixIcons.Delete,
+                                MiuixIcons.Symbol.Delete.toImageVector(),
                                 contentDescription = stringResource(R.string.rules_delete),
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.size(20.dp),
@@ -790,7 +792,7 @@ fun JsonRuleEditorSheet(
                 showActivities = false
             }) {
                 Icon(
-                    MiuixIcons.Close,
+                    MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.editor_back),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
@@ -803,7 +805,7 @@ fun JsonRuleEditorSheet(
                 showActivities = false
             }) {
                 Icon(
-                    MiuixIcons.Ok,
+                    Icons.Default.Check,
                     contentDescription = stringResource(R.string.editor_save),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
@@ -1052,7 +1054,7 @@ fun JsonRuleEditorSheet(
                             showDeleteConfirm = "$selectedPackage::$actName"
                         }) {
                             Icon(
-                                MiuixIcons.Delete,
+                                MiuixIcons.Symbol.Delete.toImageVector(),
                                 contentDescription = stringResource(R.string.rules_delete),
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.size(20.dp),
@@ -1097,7 +1099,7 @@ fun JsonRuleEditorSheet(
                 showFields = false
             }) {
                 Icon(
-                    MiuixIcons.Close,
+                    MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.editor_back),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
@@ -1110,7 +1112,7 @@ fun JsonRuleEditorSheet(
                 showFields = false
             }) {
                 Icon(
-                    MiuixIcons.Ok,
+                    Icons.Default.Check,
                     contentDescription = stringResource(R.string.editor_save),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )

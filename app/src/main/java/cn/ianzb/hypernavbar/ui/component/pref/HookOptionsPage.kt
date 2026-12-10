@@ -58,8 +58,9 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Refresh
-import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
@@ -300,7 +301,7 @@ fun HookOptionsPage(
                 actions = {
                     if (searchState != null) {
                         AppTopBarAction(onClick = searchState::open) {
-                            Icon(MiuixIcons.Glass.Search, stringResource(R.string.search_hint))
+                            Icon(MiuixIcons.Symbol.Search.toImageVector(), stringResource(R.string.search_hint))
                         }
                         Spacer(Modifier.width(8.dp))
                     }
@@ -308,7 +309,7 @@ fun HookOptionsPage(
                     if (quickActionPackages.isNotEmpty()) {
                         AppTopBarAction(onClick = { showQuickActions = true }) {
                             Icon(
-                                imageVector = MiuixIcons.Glass.Refresh,
+                                imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                                 modifier = Modifier.size(28.dp),
                                 contentDescription = stringResource(R.string.quick_action_title),
                                 tint = MiuixTheme.colorScheme.onSurface,

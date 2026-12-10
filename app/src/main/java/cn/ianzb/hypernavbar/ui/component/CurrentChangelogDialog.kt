@@ -1,19 +1,14 @@
 package cn.ianzb.hypernavbar.ui.component
 
 import android.content.pm.ApplicationInfo
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import cn.ianzb.hypernavbar.R
 import cn.ianzb.hypernavbar.UpdateChecker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 更新日志正文的资产文件名。 */
 private const val CHANGELOG_ASSET = "changelog.md"
@@ -38,31 +33,7 @@ fun CurrentChangelogDialog(onDismiss: () -> Unit) {
         }
     }
 
-    AppDialog(
-        show = true,
-        title = stringResource(R.string.current_changelog),
-        summary = stringResource(R.string.check_update_summary, version),
-        onDismissRequest = onDismiss,
-    ) {
-        changelogText?.let { text ->
-            if (text.isBlank()) {
-                BasicText(
-                    text = stringResource(R.string.current_changelog_unavailable),
-                    style = MiuixTheme.textStyles.body2.copy(color = MiuixTheme.colorScheme.onSurfaceVariantSummary),
-                )
-            } else {
-                UpdateMarkdown(text)
-            }
-        }
-        AppDialogButtonRow {
-            AppDialogButton(
-                text = stringResource(R.string.action_confirm),
-                onClick = onDismiss,
-                modifier = Modifier.weight(1f),
-                primary = true,
-            )
-        }
-    }
+    CurrentChangelogSheet(true, version, changelogText.orEmpty(), onDismiss)
 }
 
 /** 一个由二级标题切出的日志小节。 */

@@ -94,12 +94,14 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.icon.glass.Backup
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -647,7 +649,7 @@ fun RulesPageView(
                 actions = {
                     AppTopBarAction(onClick = { showPresetSheet = true }) {
                         Icon(
-                            imageVector = MiuixIcons.Glass.Backup,
+                            imageVector = MiuixIcons.Symbol.Backup.toImageVector(),
                             contentDescription = stringResource(R.string.rules_preset),
                             tint = MiuixTheme.colorScheme.onSurface
                         )
@@ -658,7 +660,7 @@ fun RulesPageView(
                         showAddSheet = true
                     }) {
                         Icon(
-                            imageVector = MiuixIcons.Glass.Add,
+                            imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                             contentDescription = stringResource(R.string.rules_add),
                             tint = MiuixTheme.colorScheme.onSurface
 
@@ -679,7 +681,7 @@ fun RulesPageView(
             onDismissRequest = { showPresetSheet = false },
             startAction = {
                 AppTopBarAction(glassSurface = true, onClick = { showPresetSheet = false }) {
-                    Icon(MiuixIcons.Close, stringResource(R.string.rules_cancel), tint = MiuixTheme.colorScheme.onBackground)
+                    Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.rules_cancel), tint = MiuixTheme.colorScheme.onBackground)
                 }
             },
         ) {
@@ -733,7 +735,7 @@ fun RulesPageView(
             onDismissRequest = { resetAddState() },
             startAction = {
                 AppTopBarAction(glassSurface = true, onClick = { resetAddState() }) {
-                    Icon(MiuixIcons.Close, stringResource(R.string.rules_cancel), tint = MiuixTheme.colorScheme.onBackground)
+                    Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.rules_cancel), tint = MiuixTheme.colorScheme.onBackground)
                 }
             },
             endAction = {
@@ -745,7 +747,7 @@ fun RulesPageView(
                     if (isSaving) {
                         InfiniteProgressIndicator()
                     } else {
-                        Icon(MiuixIcons.Ok, stringResource(R.string.rules_confirm))
+                        Icon(Icons.Default.Check, stringResource(R.string.rules_confirm))
                     }
                 }
             }
@@ -796,7 +798,7 @@ fun RulesPageView(
             onDismissRequest = { resetEditState() },
             startAction = {
                 AppTopBarAction(glassSurface = true, onClick = { resetEditState() }) {
-                    Icon(MiuixIcons.Close, stringResource(R.string.rules_cancel), tint = MiuixTheme.colorScheme.onBackground)
+                    Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.rules_cancel), tint = MiuixTheme.colorScheme.onBackground)
                 }
             },
             endAction = {
@@ -808,7 +810,7 @@ fun RulesPageView(
                     if (isSaving) {
                         InfiniteProgressIndicator()
                     } else {
-                        Icon(MiuixIcons.Ok, stringResource(R.string.rules_confirm))
+                        Icon(Icons.Default.Check, stringResource(R.string.rules_confirm))
                     }
                 }
             },
@@ -878,7 +880,7 @@ fun RulesPageView(
             onDismissRequest = { showActionsSheet = false },
             startAction = {
                 AppTopBarAction(glassSurface = true, onClick = { showActionsSheet = false }) {
-                    Icon(MiuixIcons.Close, stringResource(R.string.rules_cancel), tint = MiuixTheme.colorScheme.onBackground)
+                    Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.rules_cancel), tint = MiuixTheme.colorScheme.onBackground)
                 }
             },
             endAction = {
@@ -912,7 +914,7 @@ fun RulesPageView(
                             InfiniteProgressIndicator()
                         } else {
                             Icon(
-                                imageVector = MiuixIcons.Refresh,
+                                imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                                 contentDescription = stringResource(R.string.rules_refresh_manual),
                                 tint = MiuixTheme.colorScheme.onBackground,
                             )
@@ -982,7 +984,7 @@ fun RulesPageView(
                                         InfiniteProgressIndicator()
                                     } else {
                                         Icon(
-                                            imageVector = MiuixIcons.Refresh,
+                                            imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                                             contentDescription = stringResource(R.string.rules_apply_now),
                                             tint = MiuixTheme.colorScheme.onBackground,
                                         )

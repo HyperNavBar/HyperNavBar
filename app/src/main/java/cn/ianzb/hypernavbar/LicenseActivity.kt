@@ -34,7 +34,7 @@ class LicenseActivity : ComponentActivity() {
         applyWindowBackground(savedSettings.themeMode)
 
         setContent {
-            AppTheme(themeMode = themeMode) {
+            AppTheme(themeMode = themeMode, monetColor = savedSettings.monetColor) {
                 Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
                     LicensePageContent(onBack = { finish() }, isBlurEnabled = isBlurEnabled)
                 }

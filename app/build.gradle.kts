@@ -110,12 +110,11 @@ dependencies {
     implementation(libs.miuix.ui)
     implementation(libs.miuix.material)
     implementation(libs.commonmark)
+    implementation(libs.miuix.icons.symbol)
     implementation(libs.miuix.glass)
-    implementation(libs.miuix.glass.icons)
     implementation(libs.material.icons)
     implementation(libs.miuix.blur)
     implementation(libs.miuix.preference)
-    implementation(libs.miuix.icons)
     implementation(libs.miuix.squircle)
     implementation(libs.miuix.navigation)
 }

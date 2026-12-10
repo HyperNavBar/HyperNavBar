@@ -36,7 +36,7 @@ private val licenseSections: List<LicenseSection> = listOf(
         titleRes = R.string.licenses_section_core,
         libraries = listOf(
             LibraryInfo("commonmark-java", "0.30.0", "BSD-2-Clause", "https://github.com/commonmark/commonmark-java"),
-            LibraryInfo("Kotlin", "2.4.21", "Apache-2.0", "https://kotlinlang.org/"),
+            LibraryInfo("Kotlin", "2.5.0", "Apache-2.0", "https://kotlinlang.org/"),
             LibraryInfo(
                 "Kotlin Coroutines",
                 "-",
@@ -50,7 +50,7 @@ private val licenseSections: List<LicenseSection> = listOf(
         libraries = listOf(
             LibraryInfo(
                 "Miuix (compose-miuix-ui)",
-                "0.9.5-beta03",
+                "0.9.5-rc05",
                 "Apache-2.0",
                 "https://github.com/compose-miuix-ui/miuix",
             ),

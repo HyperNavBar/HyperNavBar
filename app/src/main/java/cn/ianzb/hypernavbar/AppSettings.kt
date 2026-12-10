@@ -46,10 +46,14 @@ data class AppSettings(
     val forcedMode: String = "auto",
     val rulesConfigsJson: String = "",
     val hideLauncherIcon: Boolean = false,
+    val monetColor: Int? = null,
 ) {
-    fun toJson(): String {
+    fun toJson(): String = toJsonObject().toString(2)
+
+    internal fun toJsonObject(): JSONObject {
         val json = JSONObject()
         json.put("themeMode", themeMode)
+        json.put("monetColor", monetColor ?: JSONObject.NULL)
         json.put("bottomBarStyle", bottomBarStyle.value)
         json.put("railStyle", railStyle.value)
         json.put("isBlurEnabled", isBlurEnabled)
@@ -60,7 +64,7 @@ data class AppSettings(
         json.put("forcedMode", forcedMode)
         json.put("rulesConfigs", JSONArray(rulesConfigsJson.ifEmpty { "[]" }))
         json.put("hideLauncherIcon", hideLauncherIcon)
-        return json.toString(2)
+        return json
     }
 
     companion object {
@@ -70,6 +74,7 @@ data class AppSettings(
                 val floatingNavbar = obj.opt("isFloatingNavbar") as? Boolean
                 AppSettings(
                     themeMode = obj.optString("themeMode", "System"),
+                    monetColor = (obj.opt("monetColor") as? Number)?.toInt(),
                     bottomBarStyle = BottomBarStyle.fromSaved(obj.opt("bottomBarStyle"), floatingNavbar, obj.optBoolean("isLiquidGlass", false)),
                     railStyle = RailStyle.fromSaved(obj.opt("railStyle"), floatingNavbar),
                     isBlurEnabled = obj.optBoolean("isBlurEnabled", true),
@@ -88,6 +93,7 @@ data class AppSettings(
 
         private const val PREFS_NAME = "app_settings"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_MONET_COLOR = "monet_color"
         private const val KEY_BOTTOM_BAR_STYLE = "bottom_bar_style"
         private const val KEY_FLOATING_NAVBAR = "floating_navbar"
         private const val KEY_RAIL_STYLE = "rail_style"
@@ -106,6 +112,7 @@ data class AppSettings(
             val floatingNavbar = saved[KEY_FLOATING_NAVBAR] as? Boolean
             return AppSettings(
                 themeMode = prefs.getString(KEY_THEME_MODE, "System") ?: "System",
+                monetColor = (saved[KEY_MONET_COLOR] as? Number)?.toInt(),
                 bottomBarStyle = BottomBarStyle.fromSaved(saved[KEY_BOTTOM_BAR_STYLE], floatingNavbar, saved[KEY_LIQUID_GLASS] == true),
                 railStyle = RailStyle.fromSaved(saved[KEY_RAIL_STYLE], floatingNavbar),
                 isBlurEnabled = prefs.getBoolean(KEY_BLUR_ENABLED, true),
@@ -121,6 +128,8 @@ data class AppSettings(
         fun save(context: Context, settings: AppSettings) {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
                 putString(KEY_THEME_MODE, settings.themeMode)
+                val color = settings.monetColor
+                if (color == null) remove(KEY_MONET_COLOR) else putInt(KEY_MONET_COLOR, color)
                 putInt(KEY_BOTTOM_BAR_STYLE, settings.bottomBarStyle.value)
                 putInt(KEY_RAIL_STYLE, settings.railStyle.value)
                 putBoolean(KEY_BLUR_ENABLED, settings.isBlurEnabled)

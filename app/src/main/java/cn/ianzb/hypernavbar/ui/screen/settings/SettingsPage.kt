@@ -51,13 +51,16 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.LocalDismissState
+import cn.ianzb.hypernavbar.ui.theme.usesMonet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
 @Composable
 fun SettingsPageView(
     currentMode: ColorSchemeMode,
+    monetColor: Int?,
     onModeChange: (ColorSchemeMode) -> Unit,
+    onMonetColorChange: (Int?) -> Unit,
     bottomBarStyle: BottomBarStyle,
     railStyle: RailStyle,
     onBottomBarChange: (BottomBarStyle) -> Unit,
@@ -89,13 +92,8 @@ fun SettingsPageView(
     ) { uri: Uri? ->
         uri?.let {
             try {
-                val settings = AppSettings.load(context)
-                val rulesConfigs = cn.ianzb.hypernavbar.rules.RulesManager.loadAll(context)
-                val configsArr = cn.ianzb.hypernavbar.rules.RulesManager.exportJson(rulesConfigs)
-                val json = JSONObject(settings.copy(rulesConfigsJson = configsArr.toString()).toJson())
-                json.put("moduleOptions", JSONObject(ConfigBackup.exportJson(moduleOptionTypes().keys)))
                 requireNotNull(context.contentResolver.openOutputStream(it)).use { output ->
-                    output.write(json.toString(2).toByteArray(Charsets.UTF_8))
+                    output.write(ConfigBackup.exportJson(context).toByteArray(Charsets.UTF_8))
                 }
                 Toast.makeText(context, context.getString(R.string.export_success), Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
@@ -112,18 +110,22 @@ fun SettingsPageView(
                 val json = requireNotNull(context.contentResolver.openInputStream(it))
                     .bufferedReader().use { reader -> reader.readText() }
                 val backup = JSONObject(json)
-                val moduleValues = backup.optJSONObject("moduleOptions")
-                val values = moduleOptionTypes().mapNotNull { (key, type) ->
-                    val raw = moduleValues?.opt(key)
-                    val value = when (type) {
-                        OptionType.SWITCH, OptionType.CHECKBOX -> raw as? Boolean
-                        OptionType.SLIDER -> (raw as? Number)?.toFloat()?.takeIf { it.isFinite() }
-                        else -> raw as? String
+                if (backup.has("backupVersion") || !backup.has("themeMode") && !backup.has("moduleOptions")) {
+                    check(ConfigBackup.importJson(context, json))
+                } else {
+                    val moduleValues = backup.optJSONObject("moduleOptions")
+                    val values = moduleOptionTypes().mapNotNull { (key, type) ->
+                        val raw = moduleValues?.opt(key)
+                        val value = when (type) {
+                            OptionType.SWITCH, OptionType.CHECKBOX -> raw as? Boolean
+                            OptionType.SLIDER -> (raw as? Number)?.toFloat()?.takeIf { it.isFinite() }
+                            else -> raw as? String
+                        }
+                        if (value != null) key to value else null
                     }
-                    if (value != null) key to value else null
+                    AppSettings.importFromJson(context, json)
+                    values.forEach { (key, value) -> ConfigState.set(key, value) }
                 }
-                AppSettings.importFromJson(context, json)
-                values.forEach { (key, value) -> ConfigState.set(key, value) }
                 Toast.makeText(context, context.getString(R.string.import_success), Toast.LENGTH_SHORT).show()
                 activity?.recreate()
             } catch (_: Exception) {
@@ -230,6 +232,9 @@ fun SettingsPageView(
                     onSelectedIndexChange = { onModeChange(modesEnum[it]) },
                 )
             },
+            if (currentMode.usesMonet) AppCardRow(R.string.monet_custom_color) {
+                MonetColorPreference(currentMode, monetColor, onMonetColorChange)
+            } else null,
             AppCardRow(R.string.bottom_bar_style) {
                 GlassDropdownPreference(
                     title = stringResource(R.string.bottom_bar_style),

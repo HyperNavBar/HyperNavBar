@@ -27,7 +27,9 @@ internal class AppCardRow(@param:StringRes val key: Int, val content: @Composabl
 internal fun LazyListScope.appGroupedCardItems(@StringRes title: Int, vararg rows: AppCardRow?) {
     val visibleRows = rows.filterNotNull()
     if (visibleRows.isEmpty()) return
-    item(key = "group:$title") { SmallTitle(stringResource(title)) }
+    item(key = "group:$title") {
+        SmallTitle(stringResource(title), modifier = Modifier.animateItem())
+    }
     visibleRows.forEachIndexed { index, row ->
         item(key = "group:$title:${row.key}") {
             val isLast = index == visibleRows.lastIndex
@@ -51,7 +53,8 @@ internal fun LazyListScope.appGroupedCardItems(@StringRes title: Int, vararg row
             }
             CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
                 Box(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.animateItem()
+                        .fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, bottom = if (isLast) 12.dp else 0.dp)
                         .then(seam)
                         .then(fill),

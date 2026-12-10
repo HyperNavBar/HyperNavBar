@@ -43,7 +43,11 @@ object PrefsStore {
     fun syncToRemote() {
         val target = remote ?: return
         val local = prefs ?: return
-        local.all.forEach { (storageKey, value) -> applyTo(target, storageKey, value) }
+        val values = local.all
+        target.edit {
+            target.all.keys.filter { it.startsWith(KEY_PREFIX) && it !in values }.forEach { remove(it) }
+            values.forEach { (storageKey, value) -> writeValue(storageKey, value) }
+        }
     }
 
     fun isRemoteAttached(): Boolean = remote != null
@@ -84,6 +88,23 @@ object PrefsStore {
     fun getAll(): Map<String, Any?> =
         prefs?.all?.mapKeys { it.key.removePrefix(KEY_PREFIX) } ?: emptyMap()
 
+    internal fun isBackupKey(key: String): Boolean = !key.removePrefix(KEY_PREFIX).startsWith("runtime_")
+
+    /** 恢复本地配置并同步到已连接的远程偏好。 */
+    internal fun restoreBackup(values: Map<String, Any?>, replace: Boolean) {
+        fun restore(target: SharedPreferences?) {
+            if (target == null) return
+            target.edit {
+                if (replace) {
+                    target.all.keys.filter { it.startsWith(KEY_PREFIX) && isBackupKey(it) }.forEach { remove(it) }
+                }
+                values.forEach { (name, value) -> writeValue(key(name), value) }
+            }
+        }
+        restore(prefs)
+        restore(remote)
+    }
+
     fun clearAll() {
         prefs?.edit { clear() }
         remote?.edit { clear() }
@@ -91,18 +112,20 @@ object PrefsStore {
 
     private fun applyTo(target: SharedPreferences?, storageKey: String, value: Any?) {
         if (target == null) return
-        target.edit {
-            when (value) {
-                null -> remove(storageKey)
-                is Boolean -> putBoolean(storageKey, value)
-                is Int -> putInt(storageKey, value)
-                is Long -> putLong(storageKey, value)
-                is Float -> putFloat(storageKey, value)
-                is Double -> putFloat(storageKey, value.toFloat())
-                is String -> putString(storageKey, value)
-                is Set<*> -> putStringSet(storageKey, value.filterIsInstance<String>().toSet())
-                else -> putString(storageKey, value.toString())
-            }
+        target.edit { writeValue(storageKey, value) }
+    }
+
+    private fun SharedPreferences.Editor.writeValue(storageKey: String, value: Any?) {
+        when (value) {
+            null -> remove(storageKey)
+            is Boolean -> putBoolean(storageKey, value)
+            is Int -> putInt(storageKey, value)
+            is Long -> putLong(storageKey, value)
+            is Float -> putFloat(storageKey, value)
+            is Double -> putFloat(storageKey, value.toFloat())
+            is String -> putString(storageKey, value)
+            is Set<*> -> putStringSet(storageKey, value.filterIsInstance<String>().toSet())
+            else -> putString(storageKey, value.toString())
         }
     }
 }

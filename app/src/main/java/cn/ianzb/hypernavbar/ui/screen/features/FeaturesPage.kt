@@ -25,8 +25,9 @@ import cn.ianzb.hypernavbar.ui.screen.subpage.rememberOpenAppSubPage
 import cn.ianzb.hypernavbar.xposed.XposedServiceManager
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
@@ -88,7 +89,7 @@ private fun FeatureNotice() {
             verticalAlignment = Alignment.Top,
         ) {
             Icon(
-                imageVector = MiuixIcons.Info,
+                imageVector = MiuixIcons.Symbol.Info.toImageVector(),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.primary,
             )

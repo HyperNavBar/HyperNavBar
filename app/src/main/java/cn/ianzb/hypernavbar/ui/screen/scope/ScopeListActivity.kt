@@ -51,8 +51,9 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
@@ -178,12 +179,12 @@ internal fun ScopeListContent(contentPadding: PaddingValues) {
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 leadingIcon = {
-                    Icon(MiuixIcons.Glass.Search, null, Modifier.size(28.dp))
+                    Icon(MiuixIcons.Symbol.Search.toImageVector(), null, Modifier.size(28.dp))
                 },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         GlassIconButton(onClick = searchField::clearText, surfaceAlpha = 0f, size = 36.dp) {
-                            Icon(MiuixIcons.Glass.Close, stringResource(R.string.search_clear), Modifier.size(28.dp))
+                            Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.search_clear), Modifier.size(28.dp))
                         }
                     }
                 },

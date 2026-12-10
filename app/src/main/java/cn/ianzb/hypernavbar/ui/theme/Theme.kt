@@ -5,6 +5,7 @@ import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import cn.ianzb.hypernavbar.ui.util.isInDarkTheme
@@ -16,10 +17,11 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 @Composable
 fun AppTheme(
     themeMode: ColorSchemeMode = ColorSchemeMode.System,
+    monetColor: Int? = null,
     content: @Composable () -> Unit
 ) {
     // 可用模式: System, Light, Dark, MonetSystem, MonetLight, MonetDark
-    val controller = remember(themeMode) { ThemeController(themeMode) }
+    val controller = rememberAppThemeController(themeMode, monetColor)
     MiuixTheme(
         controller = controller,
         content = {
@@ -40,3 +42,13 @@ fun AppTheme(
         }
     )
 }
+
+internal val ColorSchemeMode.usesMonet: Boolean
+    get() = this == ColorSchemeMode.MonetSystem || this == ColorSchemeMode.MonetLight ||
+        this == ColorSchemeMode.MonetDark
+
+@Composable
+internal fun rememberAppThemeController(mode: ColorSchemeMode, monetColor: Int?): ThemeController =
+    remember(mode, monetColor) {
+        ThemeController(mode, keyColor = monetColor?.takeIf { mode.usesMonet }?.let { Color(it) })
+    }

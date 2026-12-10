@@ -32,7 +32,7 @@ class AboutActivity : ComponentActivity() {
         applyWindowBackground(savedSettings.themeMode)
 
         setContent {
-            AppTheme(themeMode = themeMode) {
+            AppTheme(themeMode = themeMode, monetColor = savedSettings.monetColor) {
                 AboutPageContent(
                     openLicensePage = {
                         startActivity(Intent(this, LicenseActivity::class.java))

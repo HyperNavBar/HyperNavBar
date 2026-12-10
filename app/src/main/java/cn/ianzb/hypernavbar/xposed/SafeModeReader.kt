@@ -51,6 +51,28 @@ object SafeModeReader {
         safeModePackages = result
     }
 
+    internal fun backupEnabledPackages(): Set<String>? = remotePrefs()?.all?.mapNotNull { (key, value) ->
+        key.removePrefix(SAFE_PREFIX).takeIf { key.startsWith(SAFE_PREFIX) && value == true }
+    }?.toSet()
+
+    internal fun restoreEnabledPackages(packages: Set<String>) {
+        val prefs = remotePrefs() ?: return
+        val previous = backupEnabledPackages().orEmpty()
+        val enabled = packages - previous
+        val disabled = previous - packages
+        val editor = prefs.edit().apply {
+            disabled.forEach { remove("$SAFE_PREFIX$it") }
+            enabled.forEach { putBoolean("$SAFE_PREFIX$it", true) }
+            (enabled + disabled).forEach { packageName ->
+                remove("$COUNT_PREFIX$packageName")
+                remove("$LOADING_PREFIX$packageName")
+
+            }
+        }
+        check(editor.commit())
+        refresh()
+    }
+
     fun isInSafeMode(packageName: String): Boolean = packageName in safeModePackages
 
     /** 最近一次记录的崩溃次数。 */

@@ -2,14 +2,18 @@ package cn.ianzb.hypernavbar
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.coroutines.coroutineContext
 
 object UpdateChecker {
 
     private const val REPO = "HyperNavBar/HyperNavBar"
+    private const val APK_NAME_PREFIX = "HyperNavBar"
     private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
     private const val RELEASES_URL = "https://github.com/$REPO/releases"
 
@@ -20,7 +24,10 @@ object UpdateChecker {
         val releaseName: String,
         val releaseNotes: String,
         val hasUpdate: Boolean,
+        val apk: ReleaseApk? = null,
     )
+
+    data class ReleaseApk(val url: String, val size: Long)
 
     suspend fun checkForUpdate(context: Context): Result<UpdateInfo> = withContext(Dispatchers.IO) {
         runCatching {
@@ -42,6 +49,16 @@ object UpdateChecker {
                 val json = JSONObject(body)
                 val tag = json.optString("tag_name", "")
                 val latestVersion = tag.removePrefix("v").removePrefix("V").ifEmpty { currentVersion }
+                val assets = json.optJSONArray("assets")
+                val apk = (0 until (assets?.length() ?: 0)).firstNotNullOfOrNull { index ->
+                    val asset = assets?.optJSONObject(index) ?: return@firstNotNullOfOrNull null
+                    val url = asset.optString("browser_download_url")
+                    val name = asset.optString("name")
+                    if ((name == "${APK_NAME_PREFIX}_$tag.apk" ||
+                            name == "${APK_NAME_PREFIX}_$latestVersion.apk") &&
+                        url.startsWith("$RELEASES_URL/download/")
+                    ) ReleaseApk(url, asset.optLong("size")) else null
+                }
                 UpdateInfo(
                     currentVersion = currentVersion,
                     latestVersion = latestVersion,
@@ -49,10 +66,63 @@ object UpdateChecker {
                     releaseName = json.optString("name", latestVersion),
                     releaseNotes = json.optString("body", ""),
                     hasUpdate = isNewerVersion(latestVersion, currentVersion),
+                    apk = apk,
                 )
             } finally {
                 conn.disconnect()
             }
+        }
+    }
+
+    internal suspend fun downloadApk(
+        context: Context,
+        asset: ReleaseApk,
+        onProgress: suspend (Int?) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
+        require(asset.url.startsWith("$RELEASES_URL/download/"))
+        val directory = File(context.cacheDir, "updates")
+        check(directory.isDirectory || directory.mkdirs())
+        val file = File.createTempFile("update-", ".apk", directory)
+        val connection = URL(asset.url).openConnection() as HttpURLConnection
+        var completed = false
+        try {
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 15_000
+            check(connection.responseCode == HttpURLConnection.HTTP_OK)
+            val total = asset.size.takeIf { it > 0 } ?: connection.contentLengthLong
+            var received = 0L
+            var lastPercent = if (total > 0) 0 else null
+            onProgress(lastPercent)
+            connection.inputStream.use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        received += count
+                        if (total > 0) {
+                            check(received <= total)
+                            val percent = (received * 100 / total).toInt()
+                            if (percent != lastPercent) {
+                                onProgress(percent)
+                                lastPercent = percent
+                            }
+                        }
+                    }
+                }
+            }
+            check(received > 0 && (total <= 0 || received == total))
+            val archive = context.packageManager.getPackageArchiveInfo(file.path, 0)
+            check(archive?.packageName == context.packageName)
+            check(isNewerVersion(archive?.versionName.orEmpty(), currentVersion(context)))
+            coroutineContext.ensureActive()
+            completed = true
+            file
+        } finally {
+            connection.disconnect()
+            if (!completed) file.delete()
         }
     }
 

@@ -28,8 +28,9 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.glass.ChevronBackward
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -44,7 +45,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param color 顶栏带区着色；玻璃可用时带区走官方渐变 brush、忽略该值，只有缺少运行时着色器时
  *   才用它画实色带（因此各页在玻璃路径下传 `Color.Transparent` 是安全的）。
  * @param backdrop 玻璃采样源，由页面脚手架传入；为 null 时顶栏退化为渐变着色带。
- * @param onBack 非空时在左侧渲染返回按钮（胶囊底板 + `MiuixIcons.Glass.ChevronBackward`，自动处理 RTL 镜像）。
+ * @param onBack 非空时在左侧渲染返回按钮（胶囊底板 + `MiuixIcons.Symbol.ChevronBackward.toImageVector()`，自动处理 RTL 镜像）。
  * @param titleAlpha 标题透明度，用于「滚动到一定位置才浮现标题」的页面。
  * @param expandable 是否保留可折叠大标题，`false` 时标题固定（等价旧版 SmallTopAppBar）。
  */
@@ -109,7 +110,6 @@ fun AppTopAppBar(
         scrollBehavior = scrollBehavior,
         expandable = expandable && !compact,
         bandBrush = bandBrush,
-        bandOverhang = GlassTopAppBarDefaults.BandOverhang,
         backgroundAlpha = { 1f },
         defaultWindowInsetsPadding = false,
         titleAlpha = mergedTitleAlpha,
@@ -199,7 +199,7 @@ private fun BackNavigationButton(
     val tint = if (glass) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onBackground
     val content: @Composable () -> Unit = {
         Icon(
-            imageVector = if (glass) MiuixIcons.Glass.ChevronBackward else MiuixIcons.Back,
+            imageVector = if (glass) MiuixIcons.Symbol.ChevronBackward.toImageVector() else MiuixIcons.Symbol.Back.toImageVector(),
             contentDescription = stringResource(R.string.action_back),
             tint = tint,
             modifier = Modifier.size(if (glass) 28.dp else 24.dp),

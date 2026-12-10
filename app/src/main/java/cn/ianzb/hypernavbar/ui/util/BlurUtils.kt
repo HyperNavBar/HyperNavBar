@@ -21,6 +21,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -63,20 +65,12 @@ internal fun rememberTopBarBackdrop(blurActive: Boolean): LayerBackdrop? =
 fun rememberBlurBackdrop(): LayerBackdrop? {
     if (!isRuntimeShaderSupported() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
     val surfaceColor = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = surfaceColor)
 }
 
 @Composable
 @ReadOnlyComposable
-fun isInDarkTheme(): Boolean {
-    val surface = MiuixTheme.colorScheme.surface
-    // Calculate relative luminance to determine if surface is dark
-    val luminance = 0.2126f * surface.red + 0.7152f * surface.green + 0.0722f * surface.blue
-    return luminance < 0.5f
-}
+fun isInDarkTheme(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0.5f
 
 @Composable
 fun Modifier.pageScrollModifiers(

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,11 +45,15 @@ import cn.ianzb.hypernavbar.ui.component.appPageListPadding
 import cn.ianzb.hypernavbar.ui.component.effect.BgEffectBackground
 import cn.ianzb.hypernavbar.ui.util.ColorBlendToken
 import cn.ianzb.hypernavbar.ui.util.PageBodyBackdrop
+import cn.ianzb.hypernavbar.ui.component.isGlassTopBarAvailable
 import cn.ianzb.hypernavbar.ui.util.isInDarkTheme
 import cn.ianzb.hypernavbar.ui.util.pageScrollModifiers
 import cn.ianzb.hypernavbar.ui.util.rememberBlurBackdrop
-import top.yukonga.miuix.kmp.basic.Card
+import kotlin.math.abs
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -140,12 +144,8 @@ private fun AboutContent(
     val uriHandler = LocalUriHandler.current
     val projectUrl = stringResource(R.string.about_source_code_summary)
     val contentBackdrop = if (isBlurEnabled) rememberBlurBackdrop() else null
-    var blurRadius by remember { mutableFloatStateOf(60f) }
-    var noiseCoefficient by remember { mutableFloatStateOf(BlurDefaults.NoiseCoefficient) }
-    var brightness by remember { mutableFloatStateOf(0f) }
-    var contrast by remember { mutableFloatStateOf(1f) }
-    var saturation by remember { mutableFloatStateOf(1f) }
 
+    var viewportHeightDp by remember { mutableStateOf(0.dp) }
     val scrollPadding = appPageListPadding(padding, extraBottomPadding)
     val logoPadding = remember(scrollPadding) {
         object : PaddingValues by scrollPadding {
@@ -154,9 +154,9 @@ private fun AboutContent(
         }
     }
 
+    val cardColors = if (contentBackdrop != null) GlassCardDefaults.colors() else CardDefaults.defaultColors()
     val isInDark = isInDarkTheme()
 
-    val cardBlend = if (isInDark) ColorBlendToken.Overlay_Thin_Light else ColorBlendToken.Pured_Regular_Light
     val logoBlend = remember(isInDark) {
         if (isInDark) {
             listOf(
@@ -240,7 +240,7 @@ private fun AboutContent(
                                 backdrop = contentBackdrop,
                                 shape = RoundedCornerShape(16.dp),
                                 blurRadius = 150f,
-                                noiseCoefficient = noiseCoefficient,
+                                noiseCoefficient = BlurDefaults.NoiseCoefficient,
                                 colors = BlurDefaults.blurColors(
                                     blendColors = logoBlend,
                                 ),
@@ -291,6 +291,7 @@ private fun AboutContent(
             state = lazyListState,
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged { size -> with(density) { viewportHeightDp = size.height.toDp() } }
                 .pageScrollModifiers(
                     showTopAppBar = true,
                     topAppBarScrollBehavior = topAppBarScrollBehavior,
@@ -308,32 +309,21 @@ private fun AboutContent(
             }
 
             item(key = "about") {
-                Column {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .then(
-                                if (contentBackdrop != null) {
-                                    Modifier.textureBlur(
-                                        backdrop = contentBackdrop,
-                                        shape = RoundedCornerShape(16.dp),
-                                        blurRadius = blurRadius,
-                                        noiseCoefficient = noiseCoefficient,
-                                        colors = BlurDefaults.blurColors(
-                                            blendColors = cardBlend,
-                                            brightness = brightness,
-                                            contrast = contrast,
-                                            saturation = saturation,
-                                        ),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                        colors = CardDefaults.defaultColors(
-                            if (contentBackdrop != null) Color.Transparent else colorScheme.surfaceContainer,
-                            Color.Transparent,
+                // 最小高度只补到「卡片正好从顶栏下沿开始」：列表可滚动距离 = logoSpacer 高度，
+                // 滚到底时大标题刚好完全消失、首张卡片停在固定位置。
+                // 这里不能用 fillParentMaxHeight()：它按整个视口取高，会让终点比锚点再多滚一个
+                // 顶部内边距，把首张卡片推到顶栏/状态栏下面，并在此处硬停（m02678 之后的新问题）。
+                Column(
+                    modifier = Modifier
+                        .heightIn(
+                            min = (viewportHeightDp - scrollPadding.calculateTopPadding() - scrollPadding.calculateBottomPadding())
+                                .coerceAtLeast(0.dp),
                         ),
+                ) {
+                    GlassCard(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp),
+                        colors = cardColors,
                     ) {
                         AppArrowPreference(
                             title = stringResource(R.string.about_source_code),
@@ -346,32 +336,11 @@ private fun AboutContent(
                             onClick = { uriHandler.openUri("https://t.me/HyperNavBar") },
                         )
                     }
-                    Card(
+                    GlassCard(
                         modifier = Modifier
                             .padding(horizontal = 12.dp)
-                            .padding(top = 12.dp)
-                            .then(
-                                if (contentBackdrop != null) {
-                                    Modifier.textureBlur(
-                                        backdrop = contentBackdrop,
-                                        shape = RoundedCornerShape(16.dp),
-                                        blurRadius = blurRadius,
-                                        noiseCoefficient = noiseCoefficient,
-                                        colors = BlurDefaults.blurColors(
-                                            blendColors = cardBlend,
-                                            brightness = brightness,
-                                            contrast = contrast,
-                                            saturation = saturation,
-                                        ),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                        colors = CardDefaults.defaultColors(
-                            if (contentBackdrop != null) Color.Transparent else colorScheme.surfaceContainer,
-                            Color.Transparent,
-                        ),
+                            .padding(top = 12.dp),
+                        colors = cardColors,
                     ) {
                         AppArrowPreference(
                             title = stringResource(R.string.license_agpl),

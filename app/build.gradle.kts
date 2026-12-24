@@ -34,8 +34,8 @@ android {
         applicationId = "cn.ianzb.hypernavbar"
         minSdk = 35
         targetSdk = 37
-        versionCode = 36
-        versionName = "3.3.0"
+        versionCode = 37
+        versionName = "3.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -118,6 +118,7 @@ dependencies {
     implementation(libs.miuix.squircle)
     implementation(libs.miuix.navigation)
 }
+
 
 
 

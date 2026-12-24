@@ -27,10 +27,12 @@ object AppRestarter {
         if (!XposedServiceManager.isRootAvailable) return false
         if (packageName == SYSTEM_UI_PACKAGE) return restartSystemUi()
         if (isSystemPackage(packageName)) {
-            return RootHelper.exec("reboot")
+            return RootHelper.exec(RootCommandPolicy.REBOOT_COMMAND)
         }
+        if (!RootCommandPolicy.isValidPackageName(packageName)) return false
         if (!isRunning(packageName)) return true
-        val stopped = RootHelper.exec("am force-stop $packageName")
+        val stopped = RootCommandPolicy.forceStopCommand(packageName)?.let { RootHelper.exec(it) } ?: return false
+        if (!stopped) return false
         val launch = runCatching {
             context.packageManager.getLaunchIntentForPackage(packageName)
         }.getOrNull()
@@ -42,12 +44,13 @@ object AppRestarter {
     }
 
     /** 应用是否在运行（Root 下 `pidof` 匹配主进程）。 */
-    private fun isRunning(packageName: String): Boolean = RootHelper.exec("pidof $packageName")
+    private fun isRunning(packageName: String): Boolean =
+        RootCommandPolicy.pidOfCommand(listOf(packageName))?.let { RootHelper.exec(it, logFailure = false) } == true
 
     /** 重启系统（用于 system_server 目标）。 */
     @Suppress("unused")
     fun reboot(): Boolean =
-        XposedServiceManager.isRootAvailable && RootHelper.exec("reboot")
+        XposedServiceManager.isRootAvailable && RootHelper.exec(RootCommandPolicy.REBOOT_COMMAND)
 
     /**
      * 重启系统界面（`com.android.systemui`）。
@@ -59,6 +62,7 @@ object AppRestarter {
      */
     fun restartSystemUi(processName: String = SYSTEM_UI_PACKAGE): Boolean {
         if (!XposedServiceManager.isRootAvailable) return false
+        if (processName != SYSTEM_UI_PACKAGE) return false
         if (RootHelper.exec("pkill -f $processName")) return true
         if (RootHelper.exec("killall $processName")) return true
         return RootHelper.exec("am force-stop $processName")

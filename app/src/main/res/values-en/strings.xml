@@ -128,7 +128,7 @@
     <string name="about_telegram">Telegram Group</string>
     <string name="about_telegram_summary">https://t.me/HyperNavBar</string>
     <string name="about_dependencies">Third Party Licenses &amp; Credits</string>
-    <string name="about_based_on">Based on MiuixGuiTemplate 0.9.0</string>
+    <string name="about_based_on">Based on MiuixGuiTemplate 0.9.1</string>
     <string name="license_agpl">GNU AGPL v3.0</string>
     <string name="license_agpl_summary">View full license text</string>
     <string name="third_party_licenses_title">Third Party Licenses &amp; Credits</string>
@@ -360,9 +360,6 @@
     <string name="action_confirm">Confirm</string>
     <string name="home_scope">Scope</string>
     <string name="hook_package_list_count">%d package(s) configured</string>
-    <string name="hook_package_list_dialog_summary">Enter package names, one per line or comma separated</string>
-    <string name="hook_package_list_hint">Supports newline, comma, semicolon or space separators</string>
-    <string name="hook_package_list_placeholder">com.example.app</string>
     <string name="hook_slider_current_default">Current %1$s · Default %2$s</string>
     <string name="hook_slider_dialog_input">Value</string>
     <string name="hook_slider_dialog_range">Range: %1$s ~ %2$s</string>
@@ -449,4 +446,14 @@
     <string name="gesture_motion_scale_y_title">Vertical follow ratio</string>
     <string name="gesture_motion_range_x_title">Horizontal travel limit</string>
     <string name="gesture_motion_range_y_title">Vertical travel limit</string>
+    <string name="app_picker_title">Select apps</string>
+    <string name="app_picker_search">Search by name or package</string>
+    <string name="app_picker_missing">Not installed or unavailable</string>
+    <string name="app_picker_selected">Selected (%1$d)</string>
+    <string name="app_picker_loading">Loading apps…</string>
+    <string name="app_picker_retry">Loading failed. Tap to retry</string>
+    <string name="app_picker_empty">No matching apps</string>
+    <string name="app_picker_added">Added</string>
+    <string name="app_picker_invalid">Deselect the invalid package name “%1$s”.</string>
+    <string name="app_picker_only_selected">Selected only</string>
 </resources>

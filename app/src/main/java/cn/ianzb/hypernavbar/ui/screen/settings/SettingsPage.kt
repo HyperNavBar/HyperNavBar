@@ -1,6 +1,7 @@
 package cn.ianzb.hypernavbar.ui.screen.settings
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import cn.ianzb.hypernavbar.RailStyle
 import cn.ianzb.hypernavbar.UpdateChecker
 import cn.ianzb.hypernavbar.hook.device.DeviceContext
 import cn.ianzb.hypernavbar.prefs.ConfigBackup
+import cn.ianzb.hypernavbar.prefs.ConfigBackupValidator
 import cn.ianzb.hypernavbar.prefs.ConfigState
 import cn.ianzb.hypernavbar.prefs.OptionRegistry
 import cn.ianzb.hypernavbar.prefs.OptionType
@@ -45,6 +48,9 @@ import cn.ianzb.hypernavbar.ui.component.appGroupedCardItems
 import cn.ianzb.hypernavbar.ui.screen.rules.FloatingIdentifyService
 import cn.ianzb.hypernavbar.ui.screen.rules.ScreenColorPickerService
 import cn.ianzb.hypernavbar.ui.util.LocalPreferenceBackdrop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -81,6 +87,7 @@ fun SettingsPageView(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val scope = rememberCoroutineScope()
     val title = stringResource(R.string.tab_settings)
 
 
@@ -106,30 +113,38 @@ fun SettingsPageView(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let {
-            try {
-                val json = requireNotNull(context.contentResolver.openInputStream(it))
-                    .bufferedReader().use { reader -> reader.readText() }
-                val backup = JSONObject(json)
-                if (backup.has("backupVersion") || !backup.has("themeMode") && !backup.has("moduleOptions")) {
-                    check(ConfigBackup.importJson(context, json))
-                } else {
-                    val moduleValues = backup.optJSONObject("moduleOptions")
-                    val values = moduleOptionTypes().mapNotNull { (key, type) ->
-                        val raw = moduleValues?.opt(key)
-                        val value = when (type) {
-                            OptionType.SWITCH, OptionType.CHECKBOX -> raw as? Boolean
-                            OptionType.SLIDER -> (raw as? Number)?.toFloat()?.takeIf { it.isFinite() }
-                            else -> raw as? String
+            val appContext = context.applicationContext
+            val specs = OptionRegistry.all().associateBy { spec -> spec.key }
+            scope.launch {
+                val request = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val json = appContext.contentResolver.openInputStream(it)?.use { input ->
+                            readTextLimited(input, ConfigBackupValidator.MAX_JSON_CHARS)
+                        } ?: return@runCatching null
+                        val backup = JSONObject(json)
+                        if (backup.has("backupVersion") ||
+                            (!backup.has("themeMode") && !backup.has("moduleOptions"))
+                        ) {
+                            ImportRequest.Structured(ConfigBackup.parseJson(json, specs))
+                        } else {
+                            ImportRequest.Legacy(json)
                         }
-                        if (value != null) key to value else null
-                    }
-                    AppSettings.importFromJson(context, json)
-                    values.forEach { (key, value) -> ConfigState.set(key, value) }
+                    }.getOrNull()
                 }
-                Toast.makeText(context, context.getString(R.string.import_success), Toast.LENGTH_SHORT).show()
-                activity?.recreate()
-            } catch (_: Exception) {
-                Toast.makeText(context, context.getString(R.string.import_failed), Toast.LENGTH_SHORT).show()
+                val success = when (request) {
+                    is ImportRequest.Structured -> request.validated != null &&
+                        ConfigBackup.applyValidated(appContext, request.validated)
+                    is ImportRequest.Legacy -> runCatching {
+                        applyLegacyImport(appContext, request.json)
+                    }.isSuccess
+                    null -> false
+                }
+                if (success) {
+                    Toast.makeText(appContext, appContext.getString(R.string.import_success), Toast.LENGTH_SHORT).show()
+                    activity?.recreate()
+                } else {
+                    Toast.makeText(appContext, appContext.getString(R.string.import_failed), Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -386,6 +401,26 @@ fun SettingsPageView(
     }
 }
 
+private fun applyLegacyImport(context: Context, json: String) {
+    val moduleValues = JSONObject(json).optJSONObject("moduleOptions")
+    val values = moduleOptionTypes().mapNotNull { (key, type) ->
+        val raw = moduleValues?.opt(key)
+        val value = when (type) {
+            OptionType.SWITCH, OptionType.CHECKBOX -> raw as? Boolean
+            OptionType.SLIDER -> (raw as? Number)?.toFloat()?.takeIf { it.isFinite() }
+            else -> raw as? String
+        }
+        if (value != null) key to value else null
+    }
+    AppSettings.importFromJson(context, json)
+    values.forEach { (key, value) -> ConfigState.set(key, value) }
+}
+
+private sealed interface ImportRequest {
+    data class Structured(val validated: ConfigBackupValidator.ValidatedBackup?) : ImportRequest
+    data class Legacy(val json: String) : ImportRequest
+}
+
 private fun moduleOptionTypes(): Map<String, OptionType> = buildMap {
     put(DeviceContext.KEY_DEVICE_TYPE, OptionType.TEXT)
     OptionRegistry.all().forEach { spec ->
@@ -394,5 +429,17 @@ private fun moduleOptionTypes(): Map<String, OptionType> = buildMap {
             spec.legacySliderKey?.let { put(it, OptionType.SLIDER) }
             spec.masterKey?.let { put(it, OptionType.SWITCH) }
         }
+    }
+}
+
+private fun readTextLimited(input: java.io.InputStream, maxChars: Int): String? {
+    val reader = input.bufferedReader(Charsets.UTF_8)
+    val result = StringBuilder()
+    val buffer = CharArray(8192)
+    while (true) {
+        val count = reader.read(buffer)
+        if (count < 0) return result.toString()
+        if (result.length + count > maxChars) return null
+        result.append(buffer, 0, count)
     }
 }

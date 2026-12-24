@@ -18,7 +18,7 @@ object PrefsStore {
     /** 远程偏好分组名，需与 :hook 的 HookPrefs.GROUP 一致。 */
     const val REMOTE_GROUP = "hypernavbar_remote"
 
-    private const val KEY_PREFIX = "prefs_key_"
+    internal const val KEY_PREFIX = "prefs_key_"
 
     @Volatile
     private var prefs: SharedPreferences? = null

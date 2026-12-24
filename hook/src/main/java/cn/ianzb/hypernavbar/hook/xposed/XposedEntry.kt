@@ -31,9 +31,9 @@ class XposedEntry : XposedModule() {
         if (!param.isFirstPackage) return
         // 兜底：onModuleLoaded 顺序异常时也能读到配置（已初始化则跳过，避免重复 IPC）。
         initSharedState()
-        // 兜底：手动安全模式或重复崩溃时跳过该包全部 hook，避免应用反复崩溃。
-        if (SafeModeManager.handleStart(applicationContext(), param.packageName)) return
         val target = PackageTarget.from(param)
+        // 兜底：手动安全模式或重复崩溃时跳过该包全部 hook，避免应用反复崩溃。
+        if (SafeModeManager.handleStart(applicationContext(), target.packageName, target.processName)) return
         HookEntryRegistry.loadsFor(target.packageName).forEach { load ->
             runCatching { load.onPackageReady(target) }
                 .onFailure { HookHelper.log("load failed for ${target.packageName}", it) }
@@ -42,7 +42,7 @@ class XposedEntry : XposedModule() {
 
     override fun onSystemServerStarting(param: SystemServerStartingParam) {
         initSharedState()
-        if (SafeModeManager.handleStart(null, "system")) {
+        if (SafeModeManager.handleStart(null, "system", "system_server")) {
             HookHelper.log("SafeMode: system_server is in safe mode, skip hooks")
             return
         }

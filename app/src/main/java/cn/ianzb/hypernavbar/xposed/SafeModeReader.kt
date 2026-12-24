@@ -44,7 +44,7 @@ object SafeModeReader {
         runCatching {
             prefs.all.forEach { (key, value) ->
                 if (key.startsWith(SAFE_PREFIX) && value == true) {
-                    result += key.removePrefix(SAFE_PREFIX)
+                    result += canonical(key.removePrefix(SAFE_PREFIX))
                 }
             }
         }
@@ -52,32 +52,40 @@ object SafeModeReader {
     }
 
     internal fun backupEnabledPackages(): Set<String>? = remotePrefs()?.all?.mapNotNull { (key, value) ->
-        key.removePrefix(SAFE_PREFIX).takeIf { key.startsWith(SAFE_PREFIX) && value == true }
+        key.removePrefix(SAFE_PREFIX)
+            .takeIf { key.startsWith(SAFE_PREFIX) && value == true }
+            ?.let(::canonical)
     }?.toSet()
 
     internal fun restoreEnabledPackages(packages: Set<String>) {
         val prefs = remotePrefs() ?: return
         val previous = backupEnabledPackages().orEmpty()
-        val enabled = packages - previous
-        val disabled = previous - packages
+        val restored = packages.mapTo(HashSet(), ::canonical)
+        val enabled = restored - previous
+        val disabled = previous - restored
         val editor = prefs.edit().apply {
-            disabled.forEach { remove("$SAFE_PREFIX$it") }
-            enabled.forEach { putBoolean("$SAFE_PREFIX$it", true) }
+            disabled.forEach { packageName ->
+                remove("$SAFE_PREFIX$packageName")
+                if (packageName == "system") remove("${SAFE_PREFIX}android")
+            }
+            enabled.forEach { packageName ->
+                putBoolean("$SAFE_PREFIX$packageName", true)
+                if (packageName == "system") remove("${SAFE_PREFIX}android")
+            }
             (enabled + disabled).forEach { packageName ->
                 remove("$COUNT_PREFIX$packageName")
                 remove("$LOADING_PREFIX$packageName")
-
             }
         }
         check(editor.commit())
         refresh()
     }
 
-    fun isInSafeMode(packageName: String): Boolean = packageName in safeModePackages
+    fun isInSafeMode(packageName: String): Boolean = canonical(packageName) in safeModePackages
 
     /** 最近一次记录的崩溃次数。 */
     fun crashCount(packageName: String): Int =
-        remotePrefs()?.getInt("$COUNT_PREFIX$packageName", 0) ?: 0
+        remotePrefs()?.getInt("$COUNT_PREFIX${canonical(packageName)}", 0) ?: 0
 
     /** 退出安全模式并清空该包的崩溃计数。 */
     fun reset(packageName: String) = setSafeMode(packageName, false)
@@ -89,14 +97,16 @@ object SafeModeReader {
      */
     fun setSafeMode(packageName: String, enabled: Boolean) {
         val prefs = remotePrefs() ?: return
+        val pkg = canonical(packageName)
         val edit = prefs.edit()
         if (enabled) {
-            edit.putBoolean("$SAFE_PREFIX$packageName", true)
+            edit.putBoolean("$SAFE_PREFIX$pkg", true)
         } else {
-            edit.remove("$SAFE_PREFIX$packageName")
-                .remove("$COUNT_PREFIX$packageName")
-                .remove("$LOADING_PREFIX$packageName")
+            edit.remove("$SAFE_PREFIX$pkg")
+                .remove("$COUNT_PREFIX$pkg")
+                .remove("$LOADING_PREFIX$pkg")
         }
+        if (pkg == "system") edit.remove("${SAFE_PREFIX}android")
         edit.commit()
         refresh()
     }
@@ -115,6 +125,9 @@ object SafeModeReader {
         edit.commit()
         refresh()
     }
+
+    private fun canonical(packageName: String): String =
+        if (packageName == "android") "system" else packageName
 
     private fun remotePrefs(): SharedPreferences? =
         runCatching { service?.getRemotePreferences(GROUP) }.getOrNull()

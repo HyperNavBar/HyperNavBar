@@ -29,6 +29,7 @@ import cn.ianzb.hypernavbar.xposed.HookStatus
  * @param sliderValueLabelRes 数值类型说明资源（显示在滑动条上方数值左侧，0 表示无）
  * @param hookId 状态上报使用的 hook 标识（默认取 [key]）
  * @param demoStatus 仅用于示例 / 预览：强制指定状态（驱动标题染色），非空时覆盖真实状态
+ * @param textValidator 文本 / 包名列表导入时的额外校验（可选）
  */
 data class OptionSpec(
     val key: String,
@@ -56,6 +57,7 @@ data class OptionSpec(
     val legacySliderKey: String? = null,
     val hookId: String? = null,
     val demoStatus: HookStatus? = null,
+    val textValidator: ((String) -> Boolean)? = null,
 ) {
     val statusId: String get() = hookId ?: key
 }

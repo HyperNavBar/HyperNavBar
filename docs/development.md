@@ -22,7 +22,7 @@
 
 - `masterKey` 非空时，卡片顶部渲染一个 `SwitchPreference`（标题取 `spec.titleRes`），其开关状态**只控制滑块启用 / 禁用**（`enabled = enabled && masterEnabled`）；滑块**始终显示**，不随开关隐藏。
 - **标题必须用 `sliderValueLabelRes`（可直接复用 `titleRes` 的字符串资源）**：该标签显示在滑块行**数值左侧**，与滑块同属一个组件；`sliderUnitRes` 显示在数值**右侧**作为单位后缀（如 `%`、`dp`）。两者都不设时，组件才会退化为「滑动组件外部的独立标题」（规范不推荐）。
-- 点击滑块行空白打开贴底玻璃弹层，显示最小值、最大值、当前值和默认值，并提供「取消 / 恢复默认 / 确定」。文本、数值和包名列表弹层使用 GlassTextField。
+- 点击滑块行空白打开贴底玻璃弹层，显示最小值、最大值、当前值和默认值，并提供「取消 / 恢复默认 / 确定」。文本、数值弹层使用 GlassTextField；包名列表通过统一应用选择页多选。
 
 <br>
 
@@ -65,7 +65,7 @@ Hook 侧 `HookPrefs` 提供 `registerListener(onChange)`，用于需要「改配
 
 顶栏统一走 `AppTopAppBar`。顶栏采样全宽正文，弹层通过 LocalPreferenceBackdrop 采样含顶栏的页面。根 Scaffold 在采样层之外绘制弹层。下拉、对话框和底部弹层使用 miuix Glass 组件，从 `LocalPreferenceBackdrop` 读取背景并在根 Scaffold 的弹层宿主渲染。关闭背景模糊时传入空背景，由组件渲染实色材质。
 
-新增顶栏动作使用 `AppTopBarAction`，文本对话框动作使用 `AppDialogButton`。项目通过 Android SDK 37.2 编译以兼容 miuix 0.9.5-beta03。
+新增顶栏动作使用 `AppTopBarAction`，文本对话框动作使用 `AppDialogButton`。项目通过 Android SDK 37.2 编译以兼容 miuix 0.9.5-rc06。
 
 ## 8. 卡片分组标题
 
@@ -84,3 +84,11 @@ Hook 侧 `HookPrefs` 提供 `registerListener(onChange)`，用于需要「改配
 应用内更新从 HyperNavBar 的 GitHub Release 选取与发布工作流命名一致的 APK，下载至应用缓存，校验包名与版本后交给 Android 安装器。Monet 自定义色与界面设置一同保存。
 
 新版设置备份按 `backupVersion` 区分结构，保存应用设置、规则订阅、功能偏好及已连接时可读取的安全模式开关。旧版平铺功能配置和 HyperNavBar 旧版设置备份仍可导入。
+
+## 模板 0.9.1
+
+应用选择统一使用 `AppPickerContract` / `AppPickerActivity`：支持按名称或包名搜索、多选与仅看已选，取消返回 `null`，确认返回选中的包名列表；功能页包名列表不再使用多行输入对话框。作用域列表搜索栏改用 `AppListSearchBar`。
+
+底栏位于主导航的主路由内，进入二级页或返回时跟随首页一起转场。设置页在后台线程限量读取备份（`ConfigBackupValidator.MAX_JSON_CHARS`），完整校验并归一化后在主线程写入；规则订阅随应用设置一起校验恢复，安全模式包名列表为可选字段。Root 操作统一经 `RootCommandPolicy` 校验构造命令，执行带超时和输出上限。
+
+自动崩溃计数只统计目标主进程，系统框架只统计 `system_server`；手动安全模式仍对所有进程生效。依赖同步 miuix 0.9.5-rc06、Compose BOM 2026.12.00、AndroidX、DexKit 2.3.1 与 CommonMark 0.33.0。

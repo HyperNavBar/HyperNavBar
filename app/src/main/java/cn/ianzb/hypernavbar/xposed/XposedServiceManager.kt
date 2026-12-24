@@ -36,13 +36,18 @@ object XposedServiceManager {
 
     private val listener = object : XposedServiceHelper.OnServiceListener {
         override fun onServiceBind(service: XposedService) {
-            this@XposedServiceManager.service = service
-            isActivated = true
-            PrefsStore.attachRemote(service.getRemotePreferences(PrefsStore.REMOTE_GROUP))
-            SafeModeReader.attach(service)
-            refreshScope()
-            // 服务绑定后立即读取一次 hook 状态，避免页面先于服务加载而显示默认色。
-            HookStatusReader.refresh()
+            try {
+                this@XposedServiceManager.service = service
+                isActivated = true
+                PrefsStore.attachRemote(service.getRemotePreferences(PrefsStore.REMOTE_GROUP))
+                SafeModeReader.attach(service)
+                refreshScope()
+                // 服务绑定后立即读取一次 hook 状态，避免页面先于服务加载而显示默认色。
+                HookStatusReader.refresh()
+            } catch (e: Exception) {
+                android.util.Log.e("XposedServiceManager", "Service initialization failed", e)
+                onServiceDied(service)
+            }
         }
 
         override fun onServiceDied(service: XposedService) {

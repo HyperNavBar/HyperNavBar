@@ -36,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -515,48 +516,58 @@ private fun MainScreen(
                 modifier = Modifier.fillMaxSize()
                     .then(if (useRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
             ) {
-                Scaffold(
-                    bottomBar = {
-                        if (!useRail && !isSubPage) {
-                            BottomNavigationBar(
-                                style = bottomBarStyle,
-                                items = items,
-                                icons = icons,
-                                selectedIndex = selectedIndex,
-                                backdrop = backdrop,
-                                blurActive = blurActive,
-                                onItemSelected = onItemSelected,
-                                onSearchClick = if (selectedIndex == 2) searchState::open else null,
-                            )
-                        }
-                    },
-                ) { globalPadding ->
-                    val navigationBarHeight = if (useRail) {
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                    } else {
-                        globalPadding.calculateBottomPadding()
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(if (!useRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                            .background(surfaceColor),
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (!useRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                        .background(surfaceColor),
+                ) {
+                    NavDisplay(
+                        backStack = backStack,
+                        onBack = closeSubPage,
+                        transition = if (skipRouteTransition) InstantNavTransition else NavTransitions.MiuixDefault,
+                        effects = if (useRail) NavDisplayEffects(cornerClipRadius = 0.dp) else NavDisplayEffects(),
                     ) {
-                        NavDisplay(
-                            backStack = backStack,
-                            onBack = closeSubPage,
-                            transition = if (skipRouteTransition) InstantNavTransition else NavTransitions.MiuixDefault,
-                            effects = if (useRail) NavDisplayEffects(cornerClipRadius = 0.dp) else NavDisplayEffects(),
-                        ) {
-                            entry<AppPageRoute.Main> {
-                                pagerContent(navigationBarHeight)
-                            }
-                            entry<AppPageRoute.SubPage> { route ->
-                                CompositionLocalProvider(
-                                    LocalAppTopBarCenterObstructionStart provides railTitleObstruction,
-                                ) {
-                                    AppSubPageContent(route.page, isBlurEnabled, closeSubPage)
+                        entry<AppPageRoute.Main> {
+                            // The bottom bar belongs to the main route and follows its predictive transition.
+                            val barBackdrop = if (!useRail && blurActive) rememberBlurBackdrop() else null
+                            Scaffold(
+                                modifier = Modifier.fillMaxSize(),
+                                containerColor = Color.Transparent,
+                                bottomBar = {
+                                    if (!useRail) {
+                                        BottomNavigationBar(
+                                            style = bottomBarStyle,
+                                            items = items,
+                                            icons = icons,
+                                            selectedIndex = selectedIndex,
+                                            backdrop = barBackdrop,
+                                            blurActive = blurActive,
+                                            onItemSelected = onItemSelected,
+                                            onSearchClick = if (selectedIndex == 2) searchState::open else null,
+                                        )
+                                    }
+                                },
+                            ) { globalPadding ->
+                                val navigationBarHeight = if (useRail) {
+                                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                                } else {
+                                    globalPadding.calculateBottomPadding()
                                 }
+                                Box(
+                                    modifier = Modifier.fillMaxSize()
+                                        .then(if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop) else Modifier)
+                                        .background(surfaceColor),
+                                ) {
+                                    pagerContent(navigationBarHeight)
+                                }
+                            }
+                        }
+                        entry<AppPageRoute.SubPage> { route ->
+                            CompositionLocalProvider(
+                                LocalAppTopBarCenterObstructionStart provides railTitleObstruction,
+                            ) {
+                                AppSubPageContent(route.page, isBlurEnabled, closeSubPage)
                             }
                         }
                     }

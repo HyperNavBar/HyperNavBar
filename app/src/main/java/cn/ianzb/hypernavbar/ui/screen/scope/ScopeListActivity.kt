@@ -3,15 +3,10 @@ package cn.ianzb.hypernavbar.ui.screen.scope
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cn.ianzb.hypernavbar.R
 import cn.ianzb.hypernavbar.prefs.HookBlacklist
+import cn.ianzb.hypernavbar.ui.component.AppListSearchBar
 import cn.ianzb.hypernavbar.ui.component.AppSectionCard
 import cn.ianzb.hypernavbar.ui.component.ScopedAppCard
 import cn.ianzb.hypernavbar.ui.component.SectionTitle
@@ -46,14 +43,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
@@ -107,8 +97,8 @@ internal fun ScopeListContent(contentPadding: PaddingValues) {
     val scrollBehavior = LocalSubPageScrollBehavior.current
     val excluded = remember(blacklist, scope) { (blacklist - scope.toSet()).sorted() }
 
-    val searchField = rememberTextFieldState()
-    val query = searchField.text.toString().trim()
+    var query by rememberSaveable { mutableStateOf("") }
+    val keyword = query.trim()
     val packageManager = context.packageManager
     val labels by produceState<Map<String, String>>(emptyMap(), scope, excluded, packageManager) {
         value = withContext(Dispatchers.IO) {
@@ -119,12 +109,12 @@ internal fun ScopeListContent(contentPadding: PaddingValues) {
             }
         }
     }
-    fun List<String>.matchingQuery(): List<String> = if (query.isEmpty()) this else filter { packageName ->
-        packageName.contains(query, ignoreCase = true) ||
-            labels[packageName]?.contains(query, ignoreCase = true) == true
+    fun List<String>.matchingQuery(): List<String> = if (keyword.isEmpty()) this else filter { packageName ->
+        packageName.contains(keyword, ignoreCase = true) ||
+            labels[packageName]?.contains(keyword, ignoreCase = true) == true
     }
-    val visibleScope = remember(scope, query, labels) { scope.matchingQuery() }
-    val visibleExcluded = remember(excluded, query, labels) { excluded.matchingQuery() }
+    val visibleScope = remember(scope, keyword, labels) { scope.matchingQuery() }
+    val visibleExcluded = remember(excluded, keyword, labels) { excluded.matchingQuery() }
 
     val listState = rememberLazyListState()
     LazyColumn(
@@ -171,30 +161,19 @@ internal fun ScopeListContent(contentPadding: PaddingValues) {
                 }
             }
         }
-        item(key = "scope-search") {
-            GlassTextField(
-                state = searchField,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+        item(key = "scope_search") {
+            AppListSearchBar(
+                query = query,
+                onQueryChange = { query = it },
                 label = stringResource(R.string.search_hint),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                leadingIcon = {
-                    Icon(MiuixIcons.Symbol.Search.toImageVector(), null, Modifier.size(28.dp))
-                },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        GlassIconButton(onClick = searchField::clearText, surfaceAlpha = 0f, size = 36.dp) {
-                            Icon(MiuixIcons.Symbol.Close1.toImageVector(), stringResource(R.string.search_clear), Modifier.size(28.dp))
-                        }
-                    }
-                },
+                modifier = Modifier.padding(top = 12.dp),
             )
         }
 
         if (visibleScope.isEmpty() && visibleExcluded.isEmpty()) {
             item {
                 MiuixText(
-                    text = stringResource(if (query.isEmpty()) R.string.scope_empty else R.string.search_empty),
+                    text = stringResource(if (keyword.isEmpty()) R.string.scope_empty else R.string.search_empty),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.footnote2,
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp),

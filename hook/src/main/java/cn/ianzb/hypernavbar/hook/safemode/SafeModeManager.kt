@@ -31,7 +31,6 @@ object SafeModeManager {
     private const val STATE_FILE = "nbi_safe_mode.json"
 
     private val CRITICAL_PACKAGES = setOf(
-        "android",
         "system",
         "com.android.systemui",
         "com.android.settings",
@@ -46,23 +45,37 @@ object SafeModeManager {
         remote = runCatching { module.getRemotePreferences(GROUP) }.getOrNull()
     }
 
+    /** 框架侧以 `android` 暴露 system_server，配置侧统一写作 `system`。 */
+    private fun canonical(packageName: String): String =
+        if (packageName == "android") "system" else packageName
+
     /** App 侧手动开启的安全模式（远程偏好，只读）。 */
-    private fun isManualSafe(packageName: String): Boolean =
-        runCatching { remote?.getBoolean("safe_mode_$packageName", false) == true }.getOrDefault(false)
+    private fun isManualSafe(canonicalName: String): Boolean =
+        runCatching { remote?.getBoolean("safe_mode_$canonicalName", false) == true }.getOrDefault(false)
 
     /**
      * 进程启动时调用。
      *
+     * 自动崩溃计数只统计目标主进程（system_server 对应 `system`），
+     * 子进程会随宿主一起重启，计入会误判为崩溃循环。
+     *
      * @return true 表示该包应跳过全部 hook（手动安全模式或自动兜底）。
      */
-    fun handleStart(context: Context?, packageName: String): Boolean {
-        if (isManualSafe(packageName)) {
-            HookHelper.log("SafeMode: $packageName manual safe mode, skip hooks")
+    fun handleStart(context: Context?, packageName: String, processName: String = packageName): Boolean {
+        val canonical = canonical(packageName)
+        if (isManualSafe(canonical)) {
+            HookHelper.log("SafeMode: $canonical manual safe mode, skip hooks")
             return true
         }
         if (context == null) return false
-        return runCatching { autoHandle(context, packageName) }
-            .onFailure { HookHelper.log("SafeMode handleStart failed: $packageName", it) }
+        val isMainProcess = if (canonical == "system") {
+            processName == "system_server"
+        } else {
+            processName == canonical
+        }
+        if (!isMainProcess) return false
+        return runCatching { autoHandle(context, canonical) }
+            .onFailure { HookHelper.log("SafeMode handleStart failed: $canonical", it) }
             .getOrDefault(false)
     }
 

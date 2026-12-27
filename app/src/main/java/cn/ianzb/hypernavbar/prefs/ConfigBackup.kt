@@ -98,10 +98,12 @@ object ConfigBackup {
             PrefsStore.restoreBackup(validated.features, replace = true)
             validated.safeModePackages?.let(SafeModeReader::restoreEnabledPackages)
             settings.rulesConfigs?.let { configs ->
-                runCatching {
+                try {
                     val arr = JSONArray()
                     configs.forEach { arr.put(it.toJson()) }
                     RulesManager.importFromJson(context, arr)
+                } catch (_: Exception) {
+                    // 规则配置恢复失败不影响其余设置写入。
                 }
             }
         } else {
@@ -130,7 +132,8 @@ object ConfigBackup {
     }
 
     private fun JSONArray.toPlainList(): List<Any?> {
-        require(length() <= ConfigBackupValidator.MAX_LIST_ITEMS) { "too many list items" }
+        // 派生偏好（如规则排除列表）可能大于普通列表上限；具体键的类型与大小由校验器分别限制。
+        require(length() <= ConfigBackupValidator.MAX_DERIVED_SET_ITEMS) { "too many list items" }
         return List(length()) { index -> plainValue(get(index)) }
     }
 

@@ -28,7 +28,7 @@
 
 ## 3. 功能页提示与搜索
 
-功能首页显示分组入口，版本要求和生效条件放在对应二级页顶部。搜索从功能页顶栏，或悬浮玻璃底栏的搜索按钮打开，结果点击后定位到分区或打开子页面。二级页内命中项在页面进入完成后也会滚动到所在分区并闪烁卡片强调。官方 GlassSearchOverlay 通过结果滚动驱动渐进模糊并遵循背景模糊设置。宽屏可在搜索时切换侧栏形态，保留关键词并实时调整搜索框和结果位置。
+功能首页显示分组入口，版本要求和生效条件放在对应二级页顶部。搜索从功能页顶栏，或悬浮玻璃底栏的搜索按钮打开，结果点击后定位到命中的单张卡片并灰色闪烁，或打开二级页面并在进入转场落位后滚动定位、闪烁目标卡片（统一规范见「搜索结果定位与高亮规范」）。官方 GlassSearchOverlay 通过结果滚动驱动渐进模糊并遵循背景模糊设置。宽屏可在搜索时切换侧栏形态，保留关键词并实时调整搜索框和结果位置。
 
 功能首页的分组入口通过 `AppSubPage` 打开，设置页复用 `SubPageScaffold` 和 `HookOptionView`。作用域和安全模式从功能首页的「模块」卡片组打开。全局搜索通过 `HookSubPage` 索引各组设置。
 
@@ -89,7 +89,7 @@ Hook 侧 `HookPrefs` 提供 `registerListener(onChange)`，用于需要「改配
 
 应用选择统一使用 `AppPickerContract` / `AppPickerActivity`：支持按名称或包名搜索、多选与仅看已选，取消返回 `null`，确认返回选中的包名列表；功能页包名列表不再使用多行输入对话框。作用域列表搜索栏改用 `AppListSearchBar`。
 
-底栏位于主导航的主路由内，进入二级页或返回时跟随首页一起转场。设置页在后台线程限量读取备份（`ConfigBackupValidator.MAX_JSON_CHARS`），完整校验并归一化后在主线程写入；规则订阅随应用设置一起校验恢复，安全模式包名列表为可选字段。Root 操作统一经 `RootCommandPolicy` 校验构造命令，执行带超时和输出上限。
+底栏位于主导航的主路由内，进入二级页或返回时跟随首页一起转场。设置页在后台线程限量读取备份（`ConfigBackupValidator.MAX_JSON_CHARS`），完整校验并归一化后在主线程写入；规则订阅随应用设置一起校验恢复，安全模式包名列表为可选字段。规则发布与作用域流程写入的派生偏好（`DerivedPrefKeys`）随备份原样保存，校验时按派生类型放宽字符串与集合长度上限。Root 操作统一经 `RootCommandPolicy` 校验构造命令，执行带超时和输出上限。
 
 自动崩溃计数只统计目标主进程，系统框架只统计 `system_server`；手动安全模式仍对所有进程生效。依赖同步 miuix 0.9.5-rc06、Compose BOM 2026.12.00、AndroidX、DexKit 2.3.1 与 CommonMark 0.33.0。
 
@@ -99,4 +99,15 @@ Hook 侧 `HookPrefs` 提供 `registerListener(onChange)`，用于需要「改配
 
 返回事件通过 `SearchBackScope` 提供子 `NavigationEventDispatcher`（父分发器为 Activity 宿主分发器，而非 `Main` 条目分发器，保证二级页退场动画期间仍能接管返回），仅在 `searchState.expanded && !isSubPage` 时启用：根页面打开搜索时返回交给搜索浮层关闭；进入二级页后交回 `NavDisplay` 的预测返回，避免误关底层搜索会话；二级页退场动画期间页面已出栈，此时再次返回直接交给搜索浮层关闭搜索，而不是落到 Activity 默认返回退出应用。
 
-搜索结果由常驻的 `AppSearchResults` 与 `AppSearchIndex` 提供：点击分区结果关闭搜索并交给 `HookOptionsPage` 等待 `APP_SEARCH_OVERLAY_TRANSITION_MS`（400ms）后滚动定位和高亮；点击子页面结果保留搜索会话、清除焦点并收起键盘，搜索页随 `Main` 条目作为下层页面参与标准转场，返回后可原样恢复关键词、结果和滚动位置。HyperNavBar 在二级页进入完成后按待处理配置键定位并闪烁对应分区，适用于高级功能、外观调整和动画规则页。依赖新增 `androidx.navigationevent` 1.2.0。
+搜索结果由常驻的 `AppSearchResults` 与 `AppSearchIndex` 提供：点击分区结果关闭搜索并交给 `HookOptionsPage` 定位目标卡片；点击子页面结果保留搜索会话、清除焦点并收起键盘，搜索页随 `Main` 条目作为下层页面参与标准转场，返回后可原样恢复关键词、结果和滚动位置。依赖新增 `androidx.navigationevent` 1.2.0。
+
+### 搜索结果定位与高亮规范（强制统一）
+
+所有接入全局搜索的页面都通过 `HookOptionsPage` / `HookSectionList` 的搜索跳转逻辑完成定位与强调，实现位于 `ui/component/pref/SearchJump.kt`、`HookOptionsPage.kt`、`HookSectionList.kt` 与 `ui/component/search/AppSearchJump.kt`。不得在页面里另写滚动 / 闪烁逻辑，也不得在调用处改写下列目标、层级与数值。
+
+- **目标解析**：`buildSearchTargets` 将配置键映射为 `SearchTarget.Section(section, specKey)`（本页卡片）或 `SearchTarget.SubPage(subPage, path, specKey)`（子页面卡片）。直接键优先，`masterKey` 仅在未被任何配置项直接占用时作为别名指向引用它的卡片，同一别名先出现者生效；配置键在分区与子页面重复属于配置错误（后遍历的子页面生效，且会绕过本页卡片定位闪烁），本页已有入口卡片的项（如「模块」分组的作用域、安全模式）不得再登记为 `HookSubPage`。目标卡片是命中的那一张 `OptionSpec` 渲染块（滑块主开关行 + 滑块行、单选组等视为同一张卡片），不是整个分区卡片组。`AppSearchIndex` 的摘要路径与子页面标记由同一份目标表派生。
+- **时序**：本页目标先等搜索浮层收起 `APP_SEARCH_OVERLAY_TRANSITION_MS`（400 ms）再滚动与高亮；子页面目标打开页面后等转场落位 `SEARCH_JUMP_SUBPAGE_ENTER_WAIT_MS`（500 ms）再滚动与高亮。新请求取消旧请求；用户手势打断滚动时以用户操作为准。
+- **两步滚动与顶栏同步**：① `animateScrollToItem(leadingItemCount + sectionIndex)` 把分区小标题滚到顶栏下沿；② 通过 `onGloballyPositioned` 坐标锚点计算目标卡片位置，按 `searchJumpVisibilityDelta` 追加一次最小 `animateScrollBy`，使卡片完整落在「顶栏下沿 ~ 底部内边距上沿」之间（已完整可见不滚动，底边越界则最小下滚，顶边越界则回滚到顶边对齐，卡片高于可视区则顶边对齐）。两次滚动结束后按最终位置同步顶栏：已离开顶部时 `heightOffset = heightOffsetLimit`、`contentOffset = -饱和距离`；仍在顶部时归零；仅当顶栏已量出折叠高度（`heightOffsetLimit < 0f && heightOffsetLimit > -10_000f`）时才写入。不得通过改 `contentPadding`、插入占位项或直接改 `firstVisibleItemIndex` 凑位置。
+- **目标卡片高亮**：只通过 `HookOptionView(modifier = …)` 作用于命中卡片根节点，严禁整组 `Card` 或分区标题变色。颜色为 `MiuixTheme.colorScheme.onSurface` 以 `drawBehind` 叠加在卡片背面（峰值不透明度 `0.12f`）；2 次脉冲，每次 140 ms 渐入 + 360 ms 渐出，间隔 80 ms，共 1080 ms，使用 `tween` 遵守系统动画时长缩放；进度仅在绘制阶段读取，开始与结束归零，滚动与顶栏同步完成后才播放。
+- **二级页面定位与交接**：`AppSearchJump` 为进程内单例；`HookOptionsPage` 每次新搜索跳转先 `clear()`，命中子页面项时 `request(specKey)` 后再 `HookSubPage.onOpen()`。二级页面用 `HookSectionList` 渲染分区，进入组合后读取并 `consume` 一次、解析本页目标，未命中本页时静默丢弃；独立 Activity 二级页与主导航内二级页走同一路径，无需改 `onOpen: () -> Unit` 签名。`HookSectionList` 也支持 `externalSearchKey`；HyperNavBar 的二级页通过 `topContent` 承载顶部提示并在定位时计入前置项，通过 `showTitle` 控制单分区页是否隐藏与页面标题重复的分区小标题。
+- **唯一数值来源**：`ui/component/pref/SearchJump.kt`（调用处与页面不得覆盖）：`SEARCH_JUMP_HIGHLIGHT_PEAK_ALPHA = 0.12f`、`SEARCH_JUMP_HIGHLIGHT_FADE_IN_MS = 140`、`SEARCH_JUMP_HIGHLIGHT_FADE_OUT_MS = 360`、`SEARCH_JUMP_HIGHLIGHT_GAP_MS = 80L`、`SEARCH_JUMP_HIGHLIGHT_PULSES = 2`、`SEARCH_JUMP_SUBPAGE_ENTER_WAIT_MS = 500L`。

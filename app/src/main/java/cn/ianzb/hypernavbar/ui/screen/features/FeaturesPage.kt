@@ -2,16 +2,11 @@ package cn.ianzb.hypernavbar.ui.screen.features
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,17 +21,14 @@ import cn.ianzb.hypernavbar.ui.component.AppSectionCard
 import cn.ianzb.hypernavbar.ui.component.QuickActionsAction
 import cn.ianzb.hypernavbar.ui.component.SubPageScaffold
 import cn.ianzb.hypernavbar.ui.component.pref.HookOptionsPage
-import cn.ianzb.hypernavbar.ui.component.pref.HookOptionView
-import cn.ianzb.hypernavbar.ui.component.pref.HookSectionCard
-import cn.ianzb.hypernavbar.ui.component.pref.HookSubPage
 import cn.ianzb.hypernavbar.ui.component.pref.HookSection
+import cn.ianzb.hypernavbar.ui.component.pref.HookSectionList
+import cn.ianzb.hypernavbar.ui.component.pref.HookSubPage
 import cn.ianzb.hypernavbar.ui.screen.subpage.AppSubPage
 import cn.ianzb.hypernavbar.ui.screen.subpage.rememberOpenAppSubPage
 import cn.ianzb.hypernavbar.ui.util.LocalSubPageScrollBehavior
 import cn.ianzb.hypernavbar.ui.util.pageScrollModifiers
 import cn.ianzb.hypernavbar.xposed.XposedServiceManager
-import kotlinx.coroutines.delay
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 
@@ -60,13 +52,13 @@ fun FeaturesPageView(
     val openSafeMode = rememberOpenAppSubPage(AppSubPage.SafeMode)
     val (advanced, gesture, appearance, animation, module) = remember { featureSections(featureSpecs()) }
     val sections = remember(gesture, module) { listOf(gesture, module) }
-    val pages = remember(sections, advanced, appearance, animation, module, openAdvanced, openAppearance, openAnimation, openScope, openSafeMode) {
+    // 「作用域」「安全模式」是当前页「模块」卡片组的入口卡片，不再登记为 HookSubPage：
+    // 否则配置键在分区与子页面重复（后遍历的子页面生效），搜索结果会直接打开自定义页面而跳过定位与闪烁。
+    val pages = remember(advanced, appearance, animation, openAdvanced, openAppearance, openAnimation) {
         listOf(
             HookSubPage(advanced.titleRes, advanced.specs, openAdvanced),
             HookSubPage(appearance.titleRes, appearance.specs, openAppearance),
             HookSubPage(animation.titleRes, animation.specs, openAnimation),
-            HookSubPage(AppSubPage.Scope.titleRes, listOf(specByKey(module.specs, "feature_scope")), openScope),
-            HookSubPage(AppSubPage.SafeMode.titleRes, listOf(specByKey(module.specs, "feature_safemode")), openSafeMode),
         )
     }
 
@@ -107,16 +99,11 @@ fun FeaturesPageView(
     )
 }
 
-/** 二级页进入转场结束前不滚动 / 闪烁，避免动画叠加。 */
-private const val FEATURE_SUBPAGE_ENTER_SETTLE_MS = 500L
-
 @Composable
 internal fun FeatureGroupPage(
     page: AppSubPage,
     isBlurEnabled: Boolean,
     onBack: () -> Unit,
-    pendingSearchKey: String? = null,
-    onSearchKeyHandled: () -> Unit = {},
 ) {
     val note = when (page) {
         AppSubPage.AdvancedFeatures -> R.string.feature_note_advanced
@@ -128,13 +115,6 @@ internal fun FeatureGroupPage(
         val specs = featureSpecs()
         if (page == AppSubPage.GestureAnimationRules) animationSections(specs)
         else listOf(featureSections(specs).first { it.titleRes == page.titleRes })
-    }
-    val density = LocalDensity.current
-    val saturatePx = with(density) {
-        maxOf(
-            GlassTopAppBarDefaults.RampStart + GlassTopAppBarDefaults.RampDistance,
-            GlassTopAppBarDefaults.ProgressiveBlurRampDistance,
-        ).toPx()
     }
     SubPageScaffold(
         title = stringResource(page.titleRes),
@@ -148,53 +128,22 @@ internal fun FeatureGroupPage(
     ) { padding ->
         val state = rememberLazyListState()
         val scrollBehavior = checkNotNull(LocalSubPageScrollBehavior.current)
-        var flashedSectionIndex by remember { mutableIntStateOf(-1) }
-        var flashToken by remember { mutableIntStateOf(0) }
-        LaunchedEffect(pendingSearchKey) {
-            val key = pendingSearchKey ?: return@LaunchedEffect
-            val index = sections.indexOfFirst { section ->
-                section.specs.any { it.key == key || it.masterKey == key }
-            }
-            if (index >= 0) {
-                delay(FEATURE_SUBPAGE_ENTER_SETTLE_MS)
-                state.animateScrollToItem(1 + index)
-                if (index > 0) {
-                    val topBarState = scrollBehavior.state
-                    if (topBarState.heightOffsetLimit < 0f && topBarState.heightOffsetLimit > -10_000f) {
-                        topBarState.heightOffset = topBarState.heightOffsetLimit
-                        topBarState.contentOffset = -saturatePx
-                    }
-                }
-                flashedSectionIndex = index
-                flashToken++
-            }
-            onSearchKeyHandled()
-        }
-        LazyColumn(
-            state = state,
+        HookSectionList(
+            sections = sections,
+            listState = state,
             modifier = Modifier.fillMaxSize().pageScrollModifiers(true, scrollBehavior, contentState = state),
             contentPadding = padding,
-        ) {
-            item(key = note) {
+            scrollBehavior = scrollBehavior,
+            topContent = {
                 MiuixText(
                     text = stringResource(note),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.footnote2,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
-            }
-            sections.forEachIndexed { index, section ->
-                item(key = section.titleRes) {
-                    HookSectionCard(
-                        section = section,
-                        flashToken = if (flashedSectionIndex == index) flashToken else 0,
-                        showTitle = page == AppSubPage.GestureAnimationRules,
-                    ) {
-                        section.specs.forEach { spec -> HookOptionView(spec = spec) }
-                    }
-                }
-            }
-        }
+            },
+            showTitle = page == AppSubPage.GestureAnimationRules,
+        )
     }
 }
 

@@ -23,7 +23,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
  * @param title 分组标题，为空时不渲染 `SmallTitle`（例如只有一张卡片的独立卡片组）。
  * @param modifier 作用在「标题 + 卡片」这一整组上。
  * @param topSpace 与上一组之间的额外留白；首组需要与顶栏拉开距离时传入，其余情况保持默认 0。
- * @param colors 卡片配色，需要高亮（如搜索命中的灰闪）时传入。
+ * @param colors 卡片配色，需要更换整组底色时传入（搜索定位高亮只作用于单张卡片，见 `searchJumpHighlight`）。
  */
 @Composable
 internal fun AppSectionCard(

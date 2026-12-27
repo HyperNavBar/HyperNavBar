@@ -24,6 +24,7 @@ object ConfigBackupValidator {
     const val MAX_STRING_LENGTH = 4096
     private const val MAX_PACKAGE_LIST_CHARS = 256 * 1024
     const val MAX_LIST_ITEMS = 512
+    const val MAX_DERIVED_SET_ITEMS = MAX_KEYS
     const val MAX_SAFE_MODE_PACKAGES = 128
     const val MAX_RULES = 256
     private const val MAX_RULE_KEYS = 32
@@ -261,6 +262,19 @@ object ConfigBackupValidator {
             require(text in DEVICE_TYPES) { "invalid device type" }
             return text
         }
+        // 规则发布 / 作用域流程写入的派生键：不属于用户配置，但可能包含较大的规则载荷或应用集合，
+        // 按派生键类型放宽通用字符串 / 列表上限，避免正常导出的备份被拒绝。
+        if (DerivedPrefKeys.isRulePayload(key) || key == DerivedPrefKeys.GESTURE_VISIBILITY_RULES) {
+            return validateDerivedString(key, value)
+        }
+        if (key == DerivedPrefKeys.RULE_EXCLUDED_PACKAGES || key == DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES) {
+            return validateDerivedStringSet(key, value)
+        }
+        if (key == DerivedPrefKeys.RULE_PAYLOAD_COUNT) {
+            val count = integralLong(value) ?: fail("expected integer for $key")
+            require(count in 0L..Int.MAX_VALUE.toLong()) { "invalid $key" }
+            return count.toInt()
+        }
         if (spec == null) return validateUnknownValue(key, value)
         return when (spec.type) {
             OptionType.SWITCH, OptionType.CHECKBOX, OptionType.ARROW ->
@@ -387,6 +401,26 @@ object ConfigBackupValidator {
         require(value.length <= MAX_STRING_LENGTH) { "string value too long" }
         require(!hasForbiddenControlChars(value)) { "invalid control characters" }
         return value
+    }
+
+    private fun validateDerivedString(key: String, value: Any?): String {
+        val text = value as? String ?: fail("expected string for $key")
+        require(text.length <= MAX_JSON_CHARS) { "derived value too long for $key" }
+        require(!hasForbiddenControlChars(text)) { "invalid control characters for $key" }
+        return text
+    }
+
+    private fun validateDerivedStringSet(key: String, value: Any?): Set<String> {
+        val items: List<*> = when (value) {
+            is List<*> -> value
+            is Set<*> -> value.toList()
+            else -> fail("expected list for $key")
+        }
+        require(items.size <= MAX_DERIVED_SET_ITEMS) { "derived list too large for $key" }
+        return items.mapTo(LinkedHashSet()) { item ->
+            val text = item as? String ?: fail("expected string item for $key")
+            validateString(text)
+        }
     }
 
     private fun hasForbiddenControlChars(value: String): Boolean =

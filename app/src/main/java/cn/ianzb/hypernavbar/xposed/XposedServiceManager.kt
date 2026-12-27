@@ -3,6 +3,7 @@ package cn.ianzb.hypernavbar.xposed
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import cn.ianzb.hypernavbar.prefs.DerivedPrefKeys
 import cn.ianzb.hypernavbar.prefs.PrefsStore
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
@@ -113,14 +114,14 @@ object XposedServiceManager {
         }
         val authorized = current.scope.orEmpty().toSet()
         scope = authorized.toList()
-        val requested = PrefsStore.getStringSet(KEY_REQUESTED_SCOPE, emptySet())
+        val requested = PrefsStore.getStringSet(DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES, emptySet())
         val known = authorized + requested
         val missing = packages.filter { it.isNotEmpty() && it !in known }
         if (missing.isEmpty()) {
             onResult?.invoke(true, null)
             return
         }
-        PrefsStore.put(KEY_REQUESTED_SCOPE, requested + missing)
+        PrefsStore.put(DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES, requested + missing)
         current.requestScope(missing, object : XposedService.OnScopeEventListener {
             override fun onScopeRequestApproved(approved: List<String>) {
                 refreshScope()
@@ -130,8 +131,8 @@ object XposedServiceManager {
             override fun onScopeRequestFailed(message: String) {
                 // 申请失败：撤销记录，允许下次重试
                 PrefsStore.put(
-                    KEY_REQUESTED_SCOPE,
-                    PrefsStore.getStringSet(KEY_REQUESTED_SCOPE, emptySet()) - missing.toSet(),
+                    DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES,
+                    PrefsStore.getStringSet(DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES, emptySet()) - missing.toSet(),
                 )
                 onResult?.invoke(false, message)
             }
@@ -144,15 +145,15 @@ object XposedServiceManager {
         if (packages.isNotEmpty()) {
             // 被移出作用域的包允许后续重新申请
             PrefsStore.put(
-                KEY_REQUESTED_SCOPE,
-                PrefsStore.getStringSet(KEY_REQUESTED_SCOPE, emptySet()) - packages.toSet(),
+                DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES,
+                PrefsStore.getStringSet(DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES, emptySet()) - packages.toSet(),
             )
         }
         refreshScope()
     }
 
     /** 本模块历史上主动申请过作用域的包（含已自动申请的第三方应用）。 */
-    fun requestedPackages(): Set<String> = PrefsStore.getStringSet(KEY_REQUESTED_SCOPE, emptySet())
+    fun requestedPackages(): Set<String> = PrefsStore.getStringSet(DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES, emptySet())
 
     /**
      * 取消本模块此前的全部作用域申请：把申请过的包移出作用域并清空申请记录。
@@ -172,10 +173,8 @@ object XposedServiceManager {
             return
         }
         current.removeScope(requested.toList())
-        PrefsStore.put(KEY_REQUESTED_SCOPE, emptySet<String>())
+        PrefsStore.put(DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES, emptySet<String>())
         refreshScope()
         onResult?.invoke(true, null)
     }
-
-    private const val KEY_REQUESTED_SCOPE = "scope_requested_packages"
 }

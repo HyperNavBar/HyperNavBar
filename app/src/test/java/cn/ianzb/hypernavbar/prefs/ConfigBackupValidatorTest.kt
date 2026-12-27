@@ -1,5 +1,8 @@
 package cn.ianzb.hypernavbar.prefs
 
+import cn.ianzb.hypernavbar.hook.prefs.HookKeys
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -106,5 +109,53 @@ class ConfigBackupValidatorTest {
                 specs,
             ),
         )
+    }
+
+    @Test
+    fun `large derived rule payloads and runtime sets survive validation`() {
+        val payloadKey = HookKeys.payloadKey("com.example.big")
+        val largePayload = "{\"" + "key".repeat(1500) + "\":1}"
+        val visibilityRules = "{" + (0 until 150).joinToString(",") {
+            "\"com.example.vis$it\":\"alwaysHide\""
+        } + "}"
+        val excluded = List(ConfigBackupValidator.MAX_LIST_ITEMS + 100) { "com.example.app$it" }
+        val requested = List(100) { "com.example.req$it" }
+        assertTrue(largePayload.length > ConfigBackupValidator.MAX_STRING_LENGTH)
+        assertTrue(visibilityRules.length > ConfigBackupValidator.MAX_STRING_LENGTH)
+        assertTrue(excluded.size > ConfigBackupValidator.MAX_LIST_ITEMS)
+
+        val features = JSONObject()
+            .put(payloadKey, largePayload)
+            .put(DerivedPrefKeys.RULE_PAYLOAD_COUNT, 1)
+            .put(DerivedPrefKeys.RULE_EXCLUDED_PACKAGES, JSONArray(excluded))
+            .put(DerivedPrefKeys.GESTURE_VISIBILITY_RULES, visibilityRules)
+            .put(DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES, JSONArray(requested))
+        val backup = JSONObject()
+            .put("backupVersion", 1)
+            .put("appSettings", JSONObject())
+            .put("featureSettings", features)
+
+        val validated = ConfigBackup.parseJson(backup.toString(), specs)
+
+        assertNotNull(validated)
+        assertEquals(largePayload, validated!!.features[payloadKey])
+        assertEquals(1, validated.features[DerivedPrefKeys.RULE_PAYLOAD_COUNT])
+        assertEquals(excluded.toSet(), validated.features[DerivedPrefKeys.RULE_EXCLUDED_PACKAGES])
+        assertEquals(visibilityRules, validated.features[DerivedPrefKeys.GESTURE_VISIBILITY_RULES])
+        assertEquals(requested.toSet(), validated.features[DerivedPrefKeys.SCOPE_REQUESTED_PACKAGES])
+    }
+
+    @Test
+    fun `derived preferences still require their declared types`() {
+        val backup = JSONObject()
+            .put("backupVersion", 1)
+            .put("appSettings", JSONObject())
+            .put(
+                "featureSettings",
+                JSONObject()
+                    .put(DerivedPrefKeys.RULE_PAYLOAD_COUNT, "not a number")
+                    .put(DerivedPrefKeys.RULE_EXCLUDED_PACKAGES, mapOf("bad" to 1)),
+            )
+        assertNull(ConfigBackup.parseJson(backup.toString(), specs))
     }
 }

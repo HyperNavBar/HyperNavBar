@@ -100,7 +100,7 @@
     <string name="export_settings_summary">将当前设置保存为 JSON 文件</string>
     <string name="import_settings">导入设置</string>
     <string name="import_settings_summary">从 JSON 文件导入设置</string>
-    <string name="import_success">导入成功，即将重启应用</string>
+    <string name="import_success">导入成功</string>
     <string name="import_failed">导入失败，文件格式不正确</string>
     <string name="export_success">导出成功</string>
     <string name="export_failed">导出失败</string>

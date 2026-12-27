@@ -1,6 +1,7 @@
 package cn.ianzb.hypernavbar.rules
 
 import cn.ianzb.hypernavbar.hook.prefs.HookKeys
+import cn.ianzb.hypernavbar.prefs.DerivedPrefKeys
 import cn.ianzb.hypernavbar.prefs.PrefsStore
 import org.json.JSONObject
 
@@ -22,15 +23,15 @@ object HookRulePublisher {
         // 这里改写为空串（一次 PUT），hook 侧按「空载荷」跳过注入。
         val prefix = HookKeys.RULE_PAYLOAD_PREFIX
         PrefsStore.getAll().keys
-            .filter { it.startsWith(prefix) }
+            .filter(DerivedPrefKeys::isRulePayload)
             .forEach { storageKey ->
                 val pkg = storageKey.removePrefix(prefix)
                 if (!payloads.containsKey(pkg)) PrefsStore.put(storageKey, "")
             }
 
         payloads.forEach { (pkg, json) -> PrefsStore.put(HookKeys.payloadKey(pkg), json) }
-        PrefsStore.put(KEY_PAYLOAD_COUNT, payloads.size)
-        PrefsStore.put(KEY_EXCLUDED, excluded)
+        PrefsStore.put(DerivedPrefKeys.RULE_PAYLOAD_COUNT, payloads.size)
+        PrefsStore.put(DerivedPrefKeys.RULE_EXCLUDED_PACKAGES, excluded)
         // 应用级小白条状态规则（供 SystemUI 侧「手势提示线」Hook 读取；无规则时写空串）
         PrefsStore.put(HookKeys.GESTURE_VISIBILITY_RULES, encodeVisibilityRules(merged))
         return payloads.keys.toList()
@@ -38,12 +39,11 @@ object HookRulePublisher {
 
     /** 清空全部模块规则载荷。 */
     fun clear() {
-        val prefix = HookKeys.RULE_PAYLOAD_PREFIX
         PrefsStore.getAll().keys
-            .filter { it.startsWith(prefix) }
+            .filter(DerivedPrefKeys::isRulePayload)
             .forEach { PrefsStore.put(it, "") }
-        PrefsStore.put(KEY_PAYLOAD_COUNT, 0)
-        PrefsStore.put(KEY_EXCLUDED, emptySet<String>())
+        PrefsStore.put(DerivedPrefKeys.RULE_PAYLOAD_COUNT, 0)
+        PrefsStore.put(DerivedPrefKeys.RULE_EXCLUDED_PACKAGES, emptySet<String>())
         PrefsStore.put(HookKeys.GESTURE_VISIBILITY_RULES, "")
     }
 
@@ -55,17 +55,17 @@ object HookRulePublisher {
         return json.toString()
     }
 
-    fun count(): Int = PrefsStore.getInt(KEY_PAYLOAD_COUNT, 0)
+    fun count(): Int = PrefsStore.getInt(DerivedPrefKeys.RULE_PAYLOAD_COUNT, 0)
 
     /** 当前被规则标记为排除 Hook 的应用集合。 */
-    fun excludedPackages(): Set<String> = PrefsStore.getStringSet(KEY_EXCLUDED, emptySet())
+    fun excludedPackages(): Set<String> = PrefsStore.getStringSet(DerivedPrefKeys.RULE_EXCLUDED_PACKAGES, emptySet())
 
     /** 当前已发布规则的包名列表（忽略被清空的载荷）。 */
     fun ruledPackages(): List<String> =
         PrefsStore.getAll().entries
-            .filter { it.key.startsWith(HookKeys.RULE_PAYLOAD_PREFIX) && (it.value as? String)?.isNotBlank() == true }
+            .filter {
+                DerivedPrefKeys.isRulePayload(it.key) &&
+                    (it.value as? String)?.isNotBlank() == true
+            }
             .map { it.key.removePrefix(HookKeys.RULE_PAYLOAD_PREFIX) }
-
-    private const val KEY_PAYLOAD_COUNT = "rule_payload_count"
-    private const val KEY_EXCLUDED = "rule_excluded_packages"
 }

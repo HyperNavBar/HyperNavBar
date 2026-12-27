@@ -100,7 +100,7 @@
     <string name="export_settings_summary">Save current settings as JSON file</string>
     <string name="import_settings">Import Settings</string>
     <string name="import_settings_summary">Import settings from JSON file</string>
-    <string name="import_success">Import successful, restarting app</string>
+    <string name="import_success">Import successful</string>
     <string name="import_failed">Import failed, invalid file format</string>
     <string name="export_success">Export successful</string>
     <string name="export_failed">Export failed</string>

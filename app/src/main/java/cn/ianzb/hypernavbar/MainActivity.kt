@@ -323,9 +323,7 @@ private fun MainScreen(
     val backStack = rememberAppPageBackStack()
     val isSubPage = backStack.size > 1
     var pendingFeatureSearchKey by remember { mutableStateOf<String?>(null) }
-    var pendingSubPageSearchKey by remember { mutableStateOf<String?>(null) }
     val closeSubPage: () -> Unit = {
-        pendingSubPageSearchKey = null
         if (backStack.size > 1) backStack.removeLastOrNull()
     }
     val openSubPage: (AppSubPage) -> Unit = remember(backStack) {
@@ -366,7 +364,6 @@ private fun MainScreen(
         if (selectedIndex != 2) {
             searchState.close()
             pendingFeatureSearchKey = null
-            pendingSubPageSearchKey = null
         }
     }
     // 搜索浮层常驻在 Main 路由条目内：从搜索结果进入子页面时作为下层页面跟随标准页面转场，
@@ -415,7 +412,6 @@ private fun MainScreen(
     val onItemSelected: (Int) -> Unit = select@{ index ->
         searchState.close()
         pendingFeatureSearchKey = null
-        pendingSubPageSearchKey = null
         if (useRail && isSubPage) skipRouteTransition = true
         closeSubPage()
         if (index == selectedIndex) return@select
@@ -618,11 +614,9 @@ private fun MainScreen(
                                                 pendingFeatureSearchKey = key
                                                 if (AppSearchIndex.opensSubPage(key)) {
                                                     // 子页面结果保留搜索会话：返回时原样露出搜索结果。
-                                                    pendingSubPageSearchKey = key
                                                     focusManager.clearFocus()
                                                     keyboardController?.hide()
                                                 } else {
-                                                    pendingSubPageSearchKey = null
                                                     searchState.close()
                                                 }
                                             },
@@ -640,8 +634,6 @@ private fun MainScreen(
                                     page = route.page,
                                     isBlurEnabled = isBlurEnabled,
                                     onBack = closeSubPage,
-                                    pendingSearchKey = pendingSubPageSearchKey,
-                                    onSearchKeyHandled = { pendingSubPageSearchKey = null },
                                 )
                             }
                         }

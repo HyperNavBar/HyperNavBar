@@ -34,7 +34,7 @@ android {
         applicationId = "cn.ianzb.hypernavbar"
         minSdk = 35
         targetSdk = 37
-        versionCode = 38
+        versionCode = 39
         versionName = "3.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -120,6 +120,7 @@ dependencies {
     implementation(libs.androidx.navigationevent)
     implementation(libs.androidx.navigationevent.compose)
 }
+
 
 
 

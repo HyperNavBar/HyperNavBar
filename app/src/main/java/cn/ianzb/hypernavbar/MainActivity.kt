@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -50,7 +49,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -338,7 +336,6 @@ private fun MainScreen(
     var isNavigating by remember { mutableStateOf(false) }
     var navJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var homeRefreshKey by remember { mutableIntStateOf(0) }
-    var presentedSubPageCount by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val items = listOf(
         stringResource(R.string.tab_home),
@@ -372,8 +369,10 @@ private fun MainScreen(
             pendingSubPageSearchKey = null
         }
     }
-    // 搜索会话在从子页面结果跳转后保持展开并置于页面下方，返回时原样恢复关键词与结果位置。
-    val searchSessionBelowPages = searchState.expanded && (isSubPage || presentedSubPageCount > 0)
+    // 搜索浮层常驻在 Main 路由条目内：从搜索结果进入子页面时作为下层页面跟随标准页面转场，
+    // 返回后原样恢复关键词与结果位置。
+    val hostBackDispatcherOwner = LocalNavigationEventDispatcherOwner.current
+    val searchListState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val blurActive = backdrop != null
@@ -552,63 +551,88 @@ private fun MainScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .zIndex(1f)
                         .then(if (!useRail && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                        .background(if (searchSessionBelowPages) Color.Transparent else surfaceColor),
+                        .background(surfaceColor),
                 ) {
                     NavDisplay(
                         backStack = backStack,
                         onBack = closeSubPage,
                         transition = if (skipRouteTransition) InstantNavTransition else NavTransitions.MiuixDefault,
-                        // 搜索页在二级页下方时不能叠加转场暗幕，否则跳转和返回时搜索页会被压暗。
-                        effects = when {
-                            searchSessionBelowPages -> NavDisplayEffects(cornerClipRadius = 0.dp, dimAmount = 0f)
-                            useRail -> NavDisplayEffects(cornerClipRadius = 0.dp)
-                            else -> NavDisplayEffects()
-                        },
+                        effects = if (useRail) NavDisplayEffects(cornerClipRadius = 0.dp) else NavDisplayEffects(),
                     ) {
                         entry<AppPageRoute.Main> {
                             // The bottom bar belongs to the main route and follows its predictive transition.
                             val barBackdrop = if (!useRail && blurActive) rememberBlurBackdrop() else null
-                            Scaffold(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = if (searchSessionBelowPages) 0f else 1f },
-                                containerColor = Color.Transparent,
-                                bottomBar = {
-                                    if (!useRail) {
-                                        BottomNavigationBar(
-                                            style = bottomBarStyle,
-                                            items = items,
-                                            icons = icons,
-                                            selectedIndex = selectedIndex,
-                                            backdrop = barBackdrop,
-                                            blurActive = blurActive,
-                                            onItemSelected = onItemSelected,
-                                            onSearchClick = if (selectedIndex == 2) searchState::open else null,
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Scaffold(
+                                    modifier = Modifier.fillMaxSize(),
+                                    containerColor = Color.Transparent,
+                                    bottomBar = {
+                                        if (!useRail) {
+                                            BottomNavigationBar(
+                                                style = bottomBarStyle,
+                                                items = items,
+                                                icons = icons,
+                                                selectedIndex = selectedIndex,
+                                                backdrop = barBackdrop,
+                                                blurActive = blurActive,
+                                                onItemSelected = onItemSelected,
+                                                onSearchClick = if (selectedIndex == 2) searchState::open else null,
+                                            )
+                                        }
+                                    },
+                                ) { globalPadding ->
+                                    val navigationBarHeight = if (useRail) {
+                                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                                    } else {
+                                        globalPadding.calculateBottomPadding()
+                                    }
+                                    Box(
+                                        modifier = Modifier.fillMaxSize()
+                                            .then(if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop) else Modifier)
+                                            .background(surfaceColor),
+                                    ) {
+                                        pagerContent(navigationBarHeight)
+                                    }
+                                }
+                                // 搜索浮层位于 Main 条目内，随条目一起参与 NavDisplay 转场：
+                                // 进入二级页时与主页一样平移并叠加暗幕，返回时原样露出搜索页。
+                                SearchBackScope(
+                                    parentOwner = hostBackDispatcherOwner,
+                                    enabled = searchState.expanded && !isSubPage,
+                                ) {
+                                    AppSearchOverlay(
+                                        expanded = searchState.expanded,
+                                        onDismissRequest = { searchState.close() },
+                                        label = stringResource(R.string.search_hint),
+                                        blurEnabled = blurActive,
+                                        searchTopPadding = searchTopPadding,
+                                        scrollOffset = { searchListState.firstVisibleItemScrollOffset.toFloat() },
+                                    ) { query ->
+                                        LaunchedEffect(query) { searchListState.scrollToItem(0) }
+                                        AppSearchResults(
+                                            query = query,
+                                            listState = searchListState,
+                                            searchTopPadding = searchTopPadding,
+                                            onPick = { key ->
+                                                pendingFeatureSearchKey = key
+                                                if (AppSearchIndex.opensSubPage(key)) {
+                                                    // 子页面结果保留搜索会话：返回时原样露出搜索结果。
+                                                    pendingSubPageSearchKey = key
+                                                    focusManager.clearFocus()
+                                                    keyboardController?.hide()
+                                                } else {
+                                                    pendingSubPageSearchKey = null
+                                                    searchState.close()
+                                                }
+                                            },
+                                            modifier = Modifier.appPageHorizontalInsets(),
                                         )
                                     }
-                                },
-                            ) { globalPadding ->
-                                val navigationBarHeight = if (useRail) {
-                                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                                } else {
-                                    globalPadding.calculateBottomPadding()
-                                }
-                                Box(
-                                    modifier = Modifier.fillMaxSize()
-                                        .then(if (barBackdrop != null) Modifier.layerBackdrop(barBackdrop) else Modifier)
-                                        .background(surfaceColor),
-                                ) {
-                                    pagerContent(navigationBarHeight)
                                 }
                             }
                         }
                         entry<AppPageRoute.SubPage> { route ->
-                            DisposableEffect(Unit) {
-                                presentedSubPageCount++
-                                onDispose { presentedSubPageCount-- }
-                            }
                             CompositionLocalProvider(
                                 LocalAppTopBarCenterObstructionStart provides railTitleObstruction,
                             ) {
@@ -621,40 +645,6 @@ private fun MainScreen(
                                 )
                             }
                         }
-                    }
-                }
-                val searchListState = rememberLazyListState()
-                SearchBackScope(
-                    enabled = searchState.expanded && !isSubPage && presentedSubPageCount == 0,
-                ) {
-                    AppSearchOverlay(
-                        expanded = searchState.expanded,
-                        onDismissRequest = { searchState.close() },
-                        label = stringResource(R.string.search_hint),
-                        modifier = Modifier.zIndex(if (searchSessionBelowPages) 0f else 2f),
-                        blurEnabled = blurActive,
-                        searchTopPadding = searchTopPadding,
-                        scrollOffset = { searchListState.firstVisibleItemScrollOffset.toFloat() },
-                    ) { query ->
-                        LaunchedEffect(query) { searchListState.scrollToItem(0) }
-                        AppSearchResults(
-                            query = query,
-                            listState = searchListState,
-                            searchTopPadding = searchTopPadding,
-                            onPick = { key ->
-                                pendingFeatureSearchKey = key
-                                if (AppSearchIndex.opensSubPage(key)) {
-                                    // 子页面结果保留搜索会话在页面下方，返回时原样露出搜索结果。
-                                    pendingSubPageSearchKey = key
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                } else {
-                                    pendingSubPageSearchKey = null
-                                    searchState.close()
-                                }
-                            },
-                            modifier = Modifier.appPageHorizontalInsets(),
-                        )
                     }
                 }
             }
@@ -672,15 +662,19 @@ private fun MainScreen(
 }
 
 /**
- * 搜索浮层的返回事件作用域：仅在搜索浮层直接可见（无二级页面在栈或退场）时启用子分发器，
- * 避免搜索内部返回回调在二级页面上方或退场动画期间抢占 NavDisplay 的预测返回。
+ * 搜索浮层的返回事件作用域：搜索展开且没有二级页面在栈时启用子分发器，避免搜索内部返回回调
+ * 在二级页面上方抢占 NavDisplay 的预测返回。二级页退场动画期间页面已出栈，返回事件交回搜索浮层，
+ * 再次返回直接关闭搜索，而不是落到 Activity 默认返回退出应用。
+ *
+ * 父分发器使用 Activity 的宿主分发器（[parentOwner]），而不是 Main 条目的分发器：后者在二级页
+ * 退场动画期间处于禁用状态，无法接管返回。
  */
 @Composable
 private fun SearchBackScope(
+    parentOwner: NavigationEventDispatcherOwner?,
     enabled: Boolean,
     content: @Composable () -> Unit,
 ) {
-    val parentOwner = LocalNavigationEventDispatcherOwner.current
     if (parentOwner == null) {
         content()
         return

@@ -95,6 +95,8 @@ Hook 侧 `HookPrefs` 提供 `registerListener(onChange)`，用于需要「改配
 
 ## 模板 0.9.2
 
-搜索浮层在主界面保持常驻组合位置，不随二级页面入栈出栈销毁重组：容器提升到 `zIndex(1f)`，根页面无二级页时搜索浮层位于 `zIndex(2f)`；从子页面结果跳转后搜索会话保持展开并切到 `zIndex(0f)` 置于二级页下方，根页面通过 `graphicsLayer { alpha = 0f }` 隐藏、页面背景切为透明，并在二级页退场完全滑出后才恢复。搜索会话位于二级页下方期间 `NavDisplayEffects.dimAmount = 0f`，避免转场暗幕压暗底层搜索页。
+搜索浮层常驻组合在主路由 `AppPageRoute.Main` 条目内（`Scaffold` 之后的同级 `Box` 子节点），不随二级页面入栈出栈销毁重组：浮层跟随 `Main` 条目一起参与 `NavDisplay` 的标准转场（`NavTransitions.MiuixDefault` + `NavDisplayEffects`），从搜索结果进入二级页时作为下层页面平移并叠加暗幕，返回时反向还原并露出原搜索页。点击导航项（底栏 / 侧栏）时关闭搜索、清空待处理搜索键并退出二级页。
 
-返回事件通过 `SearchBackScope` 提供子 `NavigationEventDispatcher` 隔离：仅在搜索展开且无二级页在栈或退场时启用，避免关闭搜索的返回回调抢占 `NavDisplay` 的预测返回。搜索结果由常驻的 `AppSearchResults` 与 `AppSearchIndex` 提供：点击分区结果关闭搜索并交给 `HookOptionsPage` 等待 `APP_SEARCH_OVERLAY_TRANSITION_MS`（400ms）后滚动定位和高亮；点击子页面结果保留搜索会话、清除焦点并收起键盘，打开子页面后返回可原样恢复关键词、结果和滚动位置。HyperNavBar 在二级页进入完成后按待处理配置键定位并闪烁对应分区，适用于高级功能、外观调整和动画规则页。依赖新增 `androidx.navigationevent` 1.2.0。
+返回事件通过 `SearchBackScope` 提供子 `NavigationEventDispatcher`（父分发器为 Activity 宿主分发器，而非 `Main` 条目分发器，保证二级页退场动画期间仍能接管返回），仅在 `searchState.expanded && !isSubPage` 时启用：根页面打开搜索时返回交给搜索浮层关闭；进入二级页后交回 `NavDisplay` 的预测返回，避免误关底层搜索会话；二级页退场动画期间页面已出栈，此时再次返回直接交给搜索浮层关闭搜索，而不是落到 Activity 默认返回退出应用。
+
+搜索结果由常驻的 `AppSearchResults` 与 `AppSearchIndex` 提供：点击分区结果关闭搜索并交给 `HookOptionsPage` 等待 `APP_SEARCH_OVERLAY_TRANSITION_MS`（400ms）后滚动定位和高亮；点击子页面结果保留搜索会话、清除焦点并收起键盘，搜索页随 `Main` 条目作为下层页面参与标准转场，返回后可原样恢复关键词、结果和滚动位置。HyperNavBar 在二级页进入完成后按待处理配置键定位并闪烁对应分区，适用于高级功能、外观调整和动画规则页。依赖新增 `androidx.navigationevent` 1.2.0。

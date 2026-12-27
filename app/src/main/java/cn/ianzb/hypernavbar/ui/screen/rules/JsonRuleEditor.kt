@@ -49,6 +49,7 @@ import cn.ianzb.hypernavbar.hook.gesture.GestureVisibility
 import cn.ianzb.hypernavbar.rules.RuleConverter
 import cn.ianzb.hypernavbar.ui.component.AppDialog
 import cn.ianzb.hypernavbar.ui.component.AppDialogButton
+import cn.ianzb.hypernavbar.ui.component.AppDialogButtonRow
 import cn.ianzb.hypernavbar.ui.component.AppPageContentWindowInsets
 import cn.ianzb.hypernavbar.ui.component.AppPageSafeWindowInsets
 import cn.ianzb.hypernavbar.ui.component.AppTopBarAction
@@ -75,8 +76,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -424,9 +424,10 @@ fun JsonRuleEditorSheet(
                 onDismiss()
             }) {
                 Icon(
-                    MiuixIcons.Symbol.Close1.toImageVector(),
+                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.rules_cancel),
-                    tint = MiuixTheme.colorScheme.onBackground,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp),
                 )
             }
         },
@@ -438,9 +439,10 @@ fun JsonRuleEditorSheet(
                 onDismiss()
             }) {
                 Icon(
-                    Icons.Default.Check,
+                    imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
                     contentDescription = stringResource(R.string.editor_save),
-                    tint = MiuixTheme.colorScheme.onBackground,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp),
                 )
             }
         },
@@ -648,18 +650,12 @@ fun JsonRuleEditorSheet(
             label = stringResource(R.string.editor_app_name_optional),
             singleLine = true,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        AppDialogButtonRow {
             AppDialogButton(
                 text = stringResource(R.string.rules_cancel),
                 onClick = { dismissState?.invoke() },
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(20.dp))
             AppDialogButton(
                 text = stringResource(R.string.rules_confirm),
                 onClick = {
@@ -696,18 +692,12 @@ fun JsonRuleEditorSheet(
             label = stringResource(R.string.editor_activity_name_hint),
             singleLine = true,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        AppDialogButtonRow {
             AppDialogButton(
                 text = stringResource(R.string.rules_cancel),
                 onClick = { dismissState?.invoke() },
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(20.dp))
             AppDialogButton(
                 text = stringResource(R.string.rules_confirm),
                 onClick = {
@@ -738,16 +728,12 @@ fun JsonRuleEditorSheet(
         onDismissRequest = { showDeleteConfirm = "" },
     ) {
         val dismissState = LocalDismissState.current
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        AppDialogButtonRow {
             AppDialogButton(
                 text = stringResource(R.string.rules_cancel),
                 onClick = { dismissState?.invoke() },
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(20.dp))
             AppDialogButton(
                 text = stringResource(R.string.rules_delete),
                 onClick = {
@@ -770,7 +756,7 @@ fun JsonRuleEditorSheet(
                     dismissState?.invoke()
                 },
                 modifier = Modifier.weight(1f),
-                primary = true,
+                destructive = true,
             )
         }
     }
@@ -792,9 +778,10 @@ fun JsonRuleEditorSheet(
                 showActivities = false
             }) {
                 Icon(
-                    MiuixIcons.Symbol.Close1.toImageVector(),
+                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.editor_back),
-                    tint = MiuixTheme.colorScheme.onBackground,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp),
                 )
             }
         },
@@ -805,9 +792,10 @@ fun JsonRuleEditorSheet(
                 showActivities = false
             }) {
                 Icon(
-                    Icons.Default.Check,
+                    imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
                     contentDescription = stringResource(R.string.editor_save),
-                    tint = MiuixTheme.colorScheme.onBackground,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp),
                 )
             }
         },
@@ -1099,9 +1087,10 @@ fun JsonRuleEditorSheet(
                 showFields = false
             }) {
                 Icon(
-                    MiuixIcons.Symbol.Close1.toImageVector(),
+                    imageVector = MiuixIcons.Symbol.Close1.toImageVector(),
                     contentDescription = stringResource(R.string.editor_back),
-                    tint = MiuixTheme.colorScheme.onBackground,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp),
                 )
             }
         },
@@ -1112,9 +1101,10 @@ fun JsonRuleEditorSheet(
                 showFields = false
             }) {
                 Icon(
-                    Icons.Default.Check,
+                    imageVector = MiuixIcons.Symbol.Ok.toImageVector(),
                     contentDescription = stringResource(R.string.editor_save),
-                    tint = MiuixTheme.colorScheme.onBackground,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp),
                 )
             }
         },

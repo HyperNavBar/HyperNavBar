@@ -33,11 +33,12 @@ fun QuickActionsAction(
     if (packages.isEmpty()) return
     var showDialog by remember { mutableStateOf(false) }
 
-    AppTopBarAction(onClick = { showDialog = true }, modifier = modifier) {
+    AppTopAppBarIconAction(onClick = { showDialog = true }) {
         Icon(
             imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
             contentDescription = stringResource(R.string.quick_action_title),
             tint = MiuixTheme.colorScheme.onSurface,
+            modifier = modifier.size(28.dp),
         )
     }
 

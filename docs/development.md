@@ -28,7 +28,7 @@
 
 ## 3. 功能页提示与搜索
 
-功能首页显示分组入口，版本要求和生效条件放在对应二级页顶部。搜索从功能页顶栏，或悬浮玻璃底栏的搜索按钮打开，结果点击后定位到分区或打开子页面。官方 GlassSearchOverlay 通过结果滚动驱动渐进模糊并遵循背景模糊设置。宽屏可在搜索时切换侧栏形态，保留关键词并实时调整搜索框和结果位置。
+功能首页显示分组入口，版本要求和生效条件放在对应二级页顶部。搜索从功能页顶栏，或悬浮玻璃底栏的搜索按钮打开，结果点击后定位到分区或打开子页面。二级页内命中项在页面进入完成后也会滚动到所在分区并闪烁卡片强调。官方 GlassSearchOverlay 通过结果滚动驱动渐进模糊并遵循背景模糊设置。宽屏可在搜索时切换侧栏形态，保留关键词并实时调整搜索框和结果位置。
 
 功能首页的分组入口通过 `AppSubPage` 打开，设置页复用 `SubPageScaffold` 和 `HookOptionView`。作用域和安全模式从功能首页的「模块」卡片组打开。全局搜索通过 `HookSubPage` 索引各组设置。
 
@@ -92,3 +92,9 @@ Hook 侧 `HookPrefs` 提供 `registerListener(onChange)`，用于需要「改配
 底栏位于主导航的主路由内，进入二级页或返回时跟随首页一起转场。设置页在后台线程限量读取备份（`ConfigBackupValidator.MAX_JSON_CHARS`），完整校验并归一化后在主线程写入；规则订阅随应用设置一起校验恢复，安全模式包名列表为可选字段。Root 操作统一经 `RootCommandPolicy` 校验构造命令，执行带超时和输出上限。
 
 自动崩溃计数只统计目标主进程，系统框架只统计 `system_server`；手动安全模式仍对所有进程生效。依赖同步 miuix 0.9.5-rc06、Compose BOM 2026.12.00、AndroidX、DexKit 2.3.1 与 CommonMark 0.33.0。
+
+## 模板 0.9.2
+
+搜索浮层在主界面保持常驻组合位置，不随二级页面入栈出栈销毁重组：容器提升到 `zIndex(1f)`，根页面无二级页时搜索浮层位于 `zIndex(2f)`；从子页面结果跳转后搜索会话保持展开并切到 `zIndex(0f)` 置于二级页下方，根页面通过 `graphicsLayer { alpha = 0f }` 隐藏、页面背景切为透明，并在二级页退场完全滑出后才恢复。搜索会话位于二级页下方期间 `NavDisplayEffects.dimAmount = 0f`，避免转场暗幕压暗底层搜索页。
+
+返回事件通过 `SearchBackScope` 提供子 `NavigationEventDispatcher` 隔离：仅在搜索展开且无二级页在栈或退场时启用，避免关闭搜索的返回回调抢占 `NavDisplay` 的预测返回。搜索结果由常驻的 `AppSearchResults` 与 `AppSearchIndex` 提供：点击分区结果关闭搜索并交给 `HookOptionsPage` 等待 `APP_SEARCH_OVERLAY_TRANSITION_MS`（400ms）后滚动定位和高亮；点击子页面结果保留搜索会话、清除焦点并收起键盘，打开子页面后返回可原样恢复关键词、结果和滚动位置。HyperNavBar 在二级页进入完成后按待处理配置键定位并闪烁对应分区，适用于高级功能、外观调整和动画规则页。依赖新增 `androidx.navigationevent` 1.2.0。

@@ -1,12 +1,10 @@
 package cn.ianzb.hypernavbar.ui.component.pref
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -23,6 +21,7 @@ import cn.ianzb.hypernavbar.prefs.OptionSpec
 import cn.ianzb.hypernavbar.ui.component.AppArrowPreference
 import cn.ianzb.hypernavbar.ui.component.AppDialog
 import cn.ianzb.hypernavbar.ui.component.AppDialogButton
+import cn.ianzb.hypernavbar.ui.component.AppDialogButtonRow
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
@@ -69,10 +68,7 @@ private fun TextValueDialog(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             val notSet = stringResource(R.string.hook_text_not_set)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 MiuixText(
                     text = stringResource(
                         R.string.hook_text_current,
@@ -81,6 +77,7 @@ private fun TextValueDialog(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.footnote2,
                 )
+                Spacer(Modifier.weight(1f))
                 MiuixText(
                     text = stringResource(
                         R.string.hook_text_default,
@@ -97,16 +94,12 @@ private fun TextValueDialog(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            AppDialogButtonRow {
                 AppDialogButton(
                     text = stringResource(R.string.action_cancel),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
                 AppDialogButton(
                     text = stringResource(R.string.hook_slider_restore_default),
                     onClick = {
@@ -115,15 +108,14 @@ private fun TextValueDialog(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
                 AppDialogButton(
                     text = stringResource(R.string.action_confirm),
                     onClick = {
                         ConfigState.set(spec.key, input.text.toString())
                         onDismiss()
                     },
-                    primary = true,
                     modifier = Modifier.weight(1f),
+                    primary = true,
                 )
             }
         }

@@ -129,7 +129,7 @@
     <string name="about_telegram">Telegram 群组</string>
     <string name="about_telegram_summary">https://t.me/HyperNavBar</string>
     <string name="about_dependencies">第三方许可证与致谢</string>
-    <string name="about_based_on">Based on MiuixGuiTemplate 0.9.1</string>
+    <string name="about_based_on">Based on MiuixGuiTemplate 0.9.2</string>
     <string name="license_agpl">GNU AGPL v3.0</string>
     <string name="license_agpl_summary">查看完整协议文本</string>
     <string name="third_party_licenses_title">第三方许可证与致谢</string>
@@ -414,9 +414,10 @@
     <string name="module_clear_dexkit">清空 DexKit 缓存</string>
     <string name="module_clear_dexkit_success">已清空 DexKit 缓存</string>
     <string name="module_clear_dexkit_failed">未能清空 DexKit 缓存</string>
-    <string name="hook_badge_unavailable">不可用</string>
-    <string name="hook_badge_applied">已生效</string>
-    <string name="hook_badge_failed">未生效</string>
+    <string name="hook_status_waiting">等待启动</string>
+    <string name="hook_status_applied">已生效</string>
+    <string name="hook_status_not_applied">未生效</string>
+    <string name="hook_status_unavailable">不可用</string>
     <string name="bottom_bar_style">底栏样式</string>
     <string name="bottom_bar_style_hyperos">悬浮</string>
     <string name="bottom_bar_style_ios">玻璃</string>

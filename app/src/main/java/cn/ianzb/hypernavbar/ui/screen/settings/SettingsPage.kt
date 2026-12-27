@@ -7,12 +7,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +38,7 @@ import cn.ianzb.hypernavbar.ui.component.AppArrowPreference
 import cn.ianzb.hypernavbar.ui.component.AppCardRow
 import cn.ianzb.hypernavbar.ui.component.AppDialog
 import cn.ianzb.hypernavbar.ui.component.AppDialogButton
+import cn.ianzb.hypernavbar.ui.component.AppDialogButtonRow
 import cn.ianzb.hypernavbar.ui.component.AppLazyPage
 import cn.ianzb.hypernavbar.ui.component.CurrentChangelogDialog
 import cn.ianzb.hypernavbar.ui.component.appGroupedCardItems
@@ -167,16 +164,12 @@ fun SettingsPageView(
                 label = stringResource(R.string.rules_apply_interval),
                 singleLine = true,
             )
-            Row(
-                modifier = Modifier.padding(top = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
+            AppDialogButtonRow {
                 AppDialogButton(
                     text = stringResource(R.string.rules_cancel),
                     onClick = { dismissState?.invoke() },
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(20.dp))
                 AppDialogButton(
                     text = stringResource(R.string.rules_confirm),
                     onClick = {

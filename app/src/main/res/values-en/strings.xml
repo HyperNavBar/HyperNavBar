@@ -128,7 +128,7 @@
     <string name="about_telegram">Telegram Group</string>
     <string name="about_telegram_summary">https://t.me/HyperNavBar</string>
     <string name="about_dependencies">Third Party Licenses &amp; Credits</string>
-    <string name="about_based_on">Based on MiuixGuiTemplate 0.9.1</string>
+    <string name="about_based_on">Based on MiuixGuiTemplate 0.9.2</string>
     <string name="license_agpl">GNU AGPL v3.0</string>
     <string name="license_agpl_summary">View full license text</string>
     <string name="third_party_licenses_title">Third Party Licenses &amp; Credits</string>
@@ -413,9 +413,10 @@
     <string name="module_clear_dexkit">Clear DexKit cache</string>
     <string name="module_clear_dexkit_success">DexKit cache cleared</string>
     <string name="module_clear_dexkit_failed">Failed to clear the cache. Check permissions and scope.</string>
-    <string name="hook_badge_unavailable">Unavailable</string>
-    <string name="hook_badge_applied">Applied</string>
-    <string name="hook_badge_failed">Failed</string>
+    <string name="hook_status_waiting">Waiting</string>
+    <string name="hook_status_applied">Active</string>
+    <string name="hook_status_not_applied">Inactive</string>
+    <string name="hook_status_unavailable">Unavailable</string>
     <string name="bottom_bar_style">Bottom Bar Style</string>
     <string name="bottom_bar_style_hyperos">Floating</string>
     <string name="bottom_bar_style_ios">Glass</string>

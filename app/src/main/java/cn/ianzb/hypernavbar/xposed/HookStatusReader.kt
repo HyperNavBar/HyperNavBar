@@ -48,4 +48,4 @@ object HookStatusReader {
 }
 
 /** 单个配置项的 hook 状态。 */
-enum class HookStatus { SUCCESS, FAILED, NOT_APPLIED }
+enum class HookStatus { WAITING, APPLIED, NOT_APPLIED, UNAVAILABLE }

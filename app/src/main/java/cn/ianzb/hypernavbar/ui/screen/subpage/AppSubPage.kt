@@ -3,6 +3,7 @@ package cn.ianzb.hypernavbar.ui.screen.subpage
 import android.app.Activity
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,14 +68,23 @@ internal fun rememberOpenAppSubPage(page: AppSubPage): () -> Unit {
 }
 
 @Composable
-internal fun AppSubPageContent(page: AppSubPage, isBlurEnabled: Boolean, onBack: () -> Unit) {
+internal fun AppSubPageContent(
+    page: AppSubPage,
+    isBlurEnabled: Boolean,
+    onBack: () -> Unit,
+    pendingSearchKey: String? = null,
+    onSearchKeyHandled: () -> Unit = {},
+) {
     if (page == AppSubPage.Licenses) {
         LicensePageContent(onBack = onBack, isBlurEnabled = isBlurEnabled)
         return
     }
     if (page == AppSubPage.AdvancedFeatures || page == AppSubPage.GestureAppearance || page == AppSubPage.GestureAnimationRules) {
-        FeatureGroupPage(page, isBlurEnabled, onBack)
+        FeatureGroupPage(page, isBlurEnabled, onBack, pendingSearchKey, onSearchKeyHandled)
         return
+    }
+    LaunchedEffect(pendingSearchKey) {
+        if (pendingSearchKey != null) onSearchKeyHandled()
     }
     SubPageScaffold(
         title = stringResource(page.titleRes),

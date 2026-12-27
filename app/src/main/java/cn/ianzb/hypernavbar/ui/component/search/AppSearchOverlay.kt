@@ -13,6 +13,9 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Search
 
+/** `GlassSearchOverlay` 展开 / 收起动画时长；页面定位需等浮层收起后再播放，避免动画叠加。 */
+internal const val APP_SEARCH_OVERLAY_TRANSITION_MS = 400L
+
 @Composable
 fun AppSearchOverlay(
     expanded: Boolean,

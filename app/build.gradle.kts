@@ -117,6 +117,8 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.squircle)
     implementation(libs.miuix.navigation)
+    implementation(libs.androidx.navigationevent)
+    implementation(libs.androidx.navigationevent.compose)
 }
 
 
